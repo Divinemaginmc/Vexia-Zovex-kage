@@ -51,12 +51,25 @@ jobs:
             cp assets/android-native/ZovexBridgePlugin.java android/app/src/main/java/dev/vexia/zovex/ZovexBridgePlugin.java
             python3 - <<'PY'
           import pathlib
+          import pathlib, re
           act_path = pathlib.Path("android/app/src/main/java/dev/vexia/zovex/MainActivity.java")
           src = act_path.read_text()
           if "ZovexBridgePlugin.class" not in src:
               anchor = "super.onCreate(savedInstanceState);"
-              assert anchor in src, "MainActivity onCreate anchor missing"
-              src = src.replace(anchor, "registerPlugin(ZovexBridgePlugin.class);\n        " + anchor, 1)
+              if anchor in src:
+                  src = src.replace(anchor, "registerPlugin(ZovexBridgePlugin.class);\n        " + anchor, 1)
+              else:
+                  if "import android.os.Bundle;" not in src:
+                      src = re.sub(r"package [\w.]+;", "package dev.vexia.zovex;\n\nimport android.os.Bundle;", src, count=1)
+                  new_body = ("public class MainActivity extends BridgeActivity {\n"
+                              "    @Override\n"
+                              "    protected void onCreate(Bundle savedInstanceState) {\n"
+                              "        registerPlugin(ZovexBridgePlugin.class);\n"
+                              "        super.onCreate(savedInstanceState);\n"
+                              "    }\n"
+                              "}")
+                  src, n = re.subn(r"public class MainActivity extends BridgeActivity\s*\{\s*\}", lambda m: new_body, src, count=1)
+                  assert n == 1, "MainActivity class anchor missing"
               act_path.write_text(src)
           man_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
           man = man_path.read_text()
