@@ -566,6 +566,24 @@
     padding:13px 14px;font-size:12.5px;line-height:1.65;color:#D4D4D8;
     white-space:pre-wrap;word-break:break-word;max-height:300px;overflow:auto;
   }
+  .my-space{position:fixed;inset:0;z-index:80;background:rgba(8,8,10,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);opacity:0;pointer-events:none;transition:opacity .25s ease;overflow-y:auto}
+  .my-space.open{opacity:1;pointer-events:auto}
+  .my-space-inner{max-width:1120px;margin:0 auto;padding:calc(14px + var(--sab,0px)) 16px 44px}
+  .my-space-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .my-space-title{font-size:22px;font-weight:750}
+  .my-space-sub{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.55}
+  .space-tabs{display:flex;gap:8px;margin:14px 0 4px}
+  .space-tab-active,.space-file-active{outline:1px solid var(--cyan);color:var(--cyan)}
+  .html-file-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .html-space-grid{display:grid;gap:14px;margin-top:6px}
+  @media(min-width:840px){.html-space-grid{grid-template-columns:1fr 1fr}}
+  #htmlSpaceEditor{width:100%;min-height:300px;resize:vertical;background:#0D0D10;border:1px solid var(--line);border-radius:16px;color:var(--text);padding:14px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;tab-size:2}
+  #htmlSpacePreview{width:100%;height:340px;border-radius:16px;border:1px solid var(--line);background:#fff}
+  .adv-menu{position:fixed;left:50%;bottom:calc(158px + var(--sab,0px));transform:translate(-50%,8px);z-index:95;background:#1C1C22;border:1px solid var(--line-strong);border-radius:18px;padding:12px;width:min(320px,calc(100vw - 40px));box-shadow:0 18px 44px rgba(0,0,0,.65);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease}
+  .adv-menu.open{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+  .adv-menu-title{font-size:12px;color:var(--cyan);font-weight:700}
+  .adv-menu button{display:block;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:11px 13px;margin-top:8px;font-size:13.5px;cursor:pointer}
+  .adv-menu-hint{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5}
   #sketchCanvas{display:block;width:100%;height:auto;aspect-ratio:900/520;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.03);touch-action:none;cursor:crosshair}
   .sketch-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
   .sketch-swatch{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.18);padding:0;cursor:pointer}
@@ -628,7 +646,7 @@
     opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;
     max-width:calc(100vw - 40px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
-  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto;cursor:pointer;touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   .toast .t-dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px rgba(56,189,248,.8);flex:0 0 auto}
 
   /* ---------- Theme toggle + light theme (default stays pure OLED dark) ---------- */
@@ -1157,6 +1175,10 @@
         <span>New chat</span>
       </button>
       <div class="drawer-nav">
+        <button class="drawer-row" id="mySpaceBtn" type="button">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/></svg>
+          <span>Your space</span><span class="drawer-row-chev" aria-hidden="true">›</span>
+        </button>
         <button class="drawer-row" id="vaultBtn" type="button">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1z"/></svg>
           <span>Living Memory Vault</span><span class="drawer-row-chev" aria-hidden="true">›</span>
@@ -1176,6 +1198,70 @@
       </button>
     </div>
   </aside>
+
+  <!-- ===== Your space: personal HTML + sketch (near New chat, no AI) ===== -->
+  <section class="my-space" id="mySpaceOverlay" aria-label="Your space" aria-hidden="true">
+    <div class="my-space-inner">
+      <div class="my-space-head">
+        <div>
+          <div class="my-space-title">Your space</div>
+          <div class="my-space-sub">Your own HTML playground and sketch canvas, right by New chat — just for you, saved on this phone. No AI is involved for now: Zovex cannot see or use anything here.</div>
+        </div>
+        <button class="btn-secondary" id="mySpaceCloseBtn" type="button">Done</button>
+      </div>
+      <div class="space-tabs" role="group" aria-label="Your space sections">
+        <button class="btn-secondary space-tab-active" id="spaceTabHtmlBtn" type="button">HTML code</button>
+        <button class="btn-secondary" id="spaceTabSketchBtn" type="button">Sketch</button>
+      </div>
+
+      <div id="spaceHtmlPanel">
+        <div class="html-file-tabs" role="group" aria-label="Files">
+          <button class="btn-secondary space-file-active" type="button" data-html-file="html">index.html</button>
+          <button class="btn-secondary" type="button" data-html-file="css">styles.css</button>
+          <button class="btn-secondary" type="button" data-html-file="js">script.js</button>
+        </div>
+        <label class="voice-setting-label" for="htmlSpaceEditor" id="htmlSpaceFileLabel">index.html</label>
+        <div class="html-space-grid">
+          <textarea id="htmlSpaceEditor" spellcheck="false" aria-label="Your HTML editor"></textarea>
+          <iframe id="htmlSpacePreview" title="HTML preview" sandbox="allow-scripts allow-modals"></iframe>
+        </div>
+        <div class="agent-actions" style="margin-top:12px">
+          <button class="btn-primary" id="htmlSpaceRunBtn" type="button" style="min-height:42px;border-radius:999px;padding:0 20px">Run preview</button>
+          <button class="btn-secondary" id="htmlSpaceDownloadBtn" type="button">Download HTML</button>
+          <button class="btn-secondary" id="htmlSpaceClearBtn" type="button">Clear file</button>
+        </div>
+        <div class="agent-status" id="htmlSpaceStatus" role="status">Your files save automatically on this phone.</div>
+        <p style="margin-top:6px">Preview runs isolated from Zovex. When you tap Run, styles.css is injected into index.html head and script.js before the closing body tag — same idea as OneCompiler&rsquo;s three files in one page.</p>
+      </div>
+
+      <div id="spaceSketchPanel" style="display:none">
+        <p style="margin-top:8px">Your private drawing canvas — just for you. For now Zovex and the AI <strong>cannot see or use</strong> these drawings, and nothing leaves this phone unless you save or share the PNG yourself. Your sketch autosaves on-device.</p>
+        <canvas id="sketchCanvas" width="900" height="520" aria-label="Drawing canvas" role="img"></canvas>
+        <div class="sketch-toolbar" role="group" aria-label="Canvas colours">
+          <button class="sketch-swatch active" type="button" data-sketch-color="#22d3ee" style="background:#22d3ee" aria-label="Cyan"></button>
+          <button class="sketch-swatch" type="button" data-sketch-color="#ffffff" style="background:#ffffff" aria-label="White"></button>
+          <button class="sketch-swatch" type="button" data-sketch-color="#a78bfa" style="background:#a78bfa" aria-label="Violet"></button>
+          <button class="sketch-swatch" type="button" data-sketch-color="#f472b6" style="background:#f472b6" aria-label="Pink"></button>
+          <button class="sketch-swatch" type="button" data-sketch-color="#facc15" style="background:#facc15" aria-label="Yellow"></button>
+          <button class="sketch-swatch" type="button" data-sketch-color="#4ade80" style="background:#4ade80" aria-label="Green"></button>
+          <input type="color" id="sketchColorInput" value="#22d3ee" aria-label="Custom colour" style="width:38px;height:32px;border:none;background:none;padding:0;cursor:pointer">
+        </div>
+        <label class="voice-setting-label" for="sketchSizeRange">Brush size — <span id="sketchSizeValue">5px</span></label>
+        <input class="voice-range" id="sketchSizeRange" type="range" min="2" max="28" step="1" value="5" aria-label="Brush size">
+        <div class="agent-actions" style="margin-top:10px">
+          <button class="btn-secondary sketch-tool-active" id="sketchPenBtn" type="button">Pen</button>
+          <button class="btn-secondary" id="sketchEraserBtn" type="button">Eraser</button>
+          <button class="btn-secondary" id="sketchUndoBtn" type="button">Undo</button>
+          <button class="btn-secondary" id="sketchClearBtn" type="button">Clear</button>
+        </div>
+        <div class="agent-actions" style="margin-top:10px">
+          <button class="btn-primary" id="sketchSaveBtn" type="button" style="min-height:42px;border-radius:999px;padding:0 20px">Save PNG</button>
+          <button class="btn-secondary" id="sketchShareBtn" type="button">Share sketch</button>
+        </div>
+        <div class="agent-status" id="sketchStatus" role="status">Canvas ready — draw with finger or mouse.</div>
+      </div>
+    </div>
+  </section>
 
   <!-- ===== Zovex Settings sheet ===== -->
   <section class="settings-sheet" id="settingsSheet" aria-label="Zovex Settings" aria-hidden="true">
@@ -1445,33 +1531,6 @@
 
           <div class="card">
           <div class="card">
-            <h3>Sketch canvas <span class="tag">New</span></h3>
-            <p>Your private drawing canvas — just for you. For now Zovex and the AI <strong>cannot see or use</strong> these drawings, and nothing leaves this phone unless you save or share the PNG yourself. Your sketch autosaves on-device so it&rsquo;s here when you come back. Pure HTML canvas: works in the APK, in browsers, and in a OneCompiler HTML preview.</p>
-            <canvas id="sketchCanvas" width="900" height="520" aria-label="Drawing canvas" role="img"></canvas>
-            <div class="sketch-toolbar" role="group" aria-label="Canvas colours">
-              <button class="sketch-swatch active" type="button" data-sketch-color="#22d3ee" style="background:#22d3ee" aria-label="Cyan"></button>
-              <button class="sketch-swatch" type="button" data-sketch-color="#ffffff" style="background:#ffffff" aria-label="White"></button>
-              <button class="sketch-swatch" type="button" data-sketch-color="#a78bfa" style="background:#a78bfa" aria-label="Violet"></button>
-              <button class="sketch-swatch" type="button" data-sketch-color="#f472b6" style="background:#f472b6" aria-label="Pink"></button>
-              <button class="sketch-swatch" type="button" data-sketch-color="#facc15" style="background:#facc15" aria-label="Yellow"></button>
-              <button class="sketch-swatch" type="button" data-sketch-color="#4ade80" style="background:#4ade80" aria-label="Green"></button>
-              <input type="color" id="sketchColorInput" value="#22d3ee" aria-label="Custom colour" style="width:38px;height:32px;border:none;background:none;padding:0;cursor:pointer">
-            </div>
-            <label class="voice-setting-label" for="sketchSizeRange">Brush size — <span id="sketchSizeValue">5px</span></label>
-            <input class="voice-range" id="sketchSizeRange" type="range" min="2" max="28" step="1" value="5" aria-label="Brush size">
-            <div class="agent-actions" style="margin-top:10px">
-              <button class="btn-secondary sketch-tool-active" id="sketchPenBtn" type="button">Pen</button>
-              <button class="btn-secondary" id="sketchEraserBtn" type="button">Eraser</button>
-              <button class="btn-secondary" id="sketchUndoBtn" type="button">Undo</button>
-              <button class="btn-secondary" id="sketchClearBtn" type="button">Clear</button>
-            </div>
-            <div class="agent-actions" style="margin-top:10px">
-              <button class="btn-primary" id="sketchSaveBtn" type="button" style="min-height:42px;border-radius:999px;padding:0 20px">Save PNG</button>
-              <button class="btn-secondary" id="sketchShareBtn" type="button">Share sketch</button>
-            </div>
-            <div class="agent-status" id="sketchStatus" role="status">Canvas ready — draw with finger or mouse.</div>
-          </div>
-
             <h3>Quick agent actions <span class="tag">Built</span></h3>
             <p>Launch the web without leaving Zovex, summarize this chat, share the last reply, or export the whole conversation as a Markdown file.</p>
             <div class="agent-actions">
@@ -1573,6 +1632,11 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"><span class="t-dot" aria-hidden="true"></span><span id="toastText">Memory saved</span></div>
+  <div class="adv-menu" id="advMenu" role="menu" aria-label="Advanced operations">
+    <div class="adv-menu-title" id="advMenuTitle">Advanced operations</div>
+    <div id="advMenuActions"></div>
+    <div class="adv-menu-hint">Hold press opens these advanced operations. A simple tap dismisses the pill — no close button needed.</div>
+  </div>
 
 <script>
 (function(){
@@ -1753,12 +1817,95 @@
   var MAX_ATTACH_BYTES = 25 * 1024 * 1024;
 
   var toastTimer = null;
+  var currentToastMsg = "";
   function showToast(msg){
+    currentToastMsg = String(msg || "");
     toastText.textContent = msg;
     toastEl.classList.add("show");
     if(toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ toastEl.classList.remove("show"); }, 2400);
   }
+  function hideToastNow(){
+    if(toastTimer){ clearTimeout(toastTimer); toastTimer = null; }
+    toastEl.classList.remove("show");
+    closeAdvMenu();
+  }
+  function openAdvMenu(title, actions){
+    var menu = $("advMenu"), titleEl = $("advMenuTitle"), box = $("advMenuActions");
+    if(!menu || !box) return;
+    if(titleEl) titleEl.textContent = title || "Advanced operations";
+    box.innerHTML = "";
+    (actions || []).forEach(function(a){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = a.label;
+      b.addEventListener("click", function(){
+        closeAdvMenu();
+        try{ if(a.fn) a.fn(); }catch(e){}
+      });
+      box.appendChild(b);
+    });
+    menu.classList.add("open");
+  }
+  function closeAdvMenu(){
+    var m = $("advMenu");
+    if(m) m.classList.remove("open");
+  }
+  /* Hold press = advanced operations. The suppressing click listener is
+     registered before any normal click handlers so a long press never
+     also triggers the tap action. */
+  function armLongPress(el, ms, fn){
+    var timer = null, fired = false;
+    el.addEventListener("click", function(ev){
+      if(fired){
+        fired = false;
+        ev.preventDefault();
+        ev.stopPropagation();
+        if(ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+      }
+    }, true);
+    el.addEventListener("pointerdown", function(){
+      fired = false;
+      if(timer) clearTimeout(timer);
+      timer = setTimeout(function(){ fired = true; fn(); }, ms || 550);
+    });
+    ["pointerup","pointerleave","pointercancel"].forEach(function(type){
+      el.addEventListener(type, function(){ if(timer){ clearTimeout(timer); timer = null; } });
+    });
+    el.addEventListener("contextmenu", function(ev){ ev.preventDefault(); });
+  }
+  function openToastAdvMenu(){
+    openAdvMenu("Pill advanced operations", [
+      { label: "Copy message", fn: function(){ copyText(currentToastMsg || toastText.textContent); } },
+      { label: "Keep showing (pin)", fn: function(){
+          if(toastTimer){ clearTimeout(toastTimer); toastTimer = null; }
+          toastEl.classList.add("show");
+        } },
+      { label: "Dismiss now", fn: function(){ hideToastNow(); } }
+    ]);
+  }
+  armLongPress(toastEl, 550, openToastAdvMenu);
+  toastEl.addEventListener("click", function(){ hideToastNow(); });
+  document.querySelectorAll(".hint-chip").forEach(function(chip){
+    armLongPress(chip, 550, function(){
+      var prompt = chip.getAttribute("data-prompt") || chip.textContent.trim();
+      openAdvMenu("Chip advanced operations", [
+        { label: "Edit in composer instead of sending", fn: function(){
+            composer.value = prompt;
+            resizeComposer();
+            updateSendBtn();
+            showToast("In the composer \u2014 edit, then send");
+            try{ composer.focus(); }catch(e){}
+          } },
+        { label: "Copy prompt", fn: function(){ copyText(prompt); } }
+      ]);
+    });
+  });
+  document.addEventListener("click", function(ev){
+    var m = $("advMenu");
+    if(m && m.classList.contains("open") && !m.contains(ev.target) && ev.target !== toastEl && !toastEl.contains(ev.target)) closeAdvMenu();
+  });
+  document.addEventListener("keydown", function(ev){ if(ev.key === "Escape") closeAdvMenu(); });
 
   /* ================= Copy (clipboard + WebView fallback) ================= */
   async function copyText(text){
@@ -3576,6 +3723,153 @@
     }catch(e){}
   }
   initSketchCanvas();
+
+  /* ================= Your space: personal HTML playground (no AI) ================= */
+  var HTML_SPACE_KEY = "vexia_zovex_htmlspace";
+  var htmlSpaceFiles = {
+    html: "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>My Zovex Space</title>\n</head>\n<body>\n<h1 class=\"title\">Hello from your space</h1>\n<p id=\"currentTime\"></p>\n</body>\n</html>",
+    css: "body{font-family:system-ui,sans-serif;background:#0b1220;color:#e5e7eb;padding:24px}\n.title{color:#22d3ee}",
+    js: "document.getElementById('currentTime').textContent = new Date().toLocaleString();"
+  };
+  var htmlSpaceActive = "html";
+  var htmlSpaceRan = false;
+  var htmlSpaceSaveTimer = null;
+  (function loadHtmlSpace(){
+    try{
+      var saved = loadJSON(HTML_SPACE_KEY, null);
+      if(saved && saved.files){
+        ["html","css","js"].forEach(function(k){ if(typeof saved.files[k] === "string") htmlSpaceFiles[k] = saved.files[k]; });
+        if(["html","css","js"].indexOf(saved.active) >= 0) htmlSpaceActive = saved.active;
+      }
+    }catch(e){}
+  })();
+  function htmlSpaceSetStatus(msg){
+    var el = $("htmlSpaceStatus");
+    if(el) el.textContent = msg;
+  }
+  function saveHtmlSpaceNow(){
+    var ed = $("htmlSpaceEditor");
+    if(ed) htmlSpaceFiles[htmlSpaceActive] = ed.value;
+    saveJSON(HTML_SPACE_KEY, { files: htmlSpaceFiles, active: htmlSpaceActive });
+  }
+  function composeHtmlSpace(){
+    var doc = String(htmlSpaceFiles.html || "");
+    var css = String(htmlSpaceFiles.css || "").replace(/<\/style/gi, "<\\/style");
+    var js = String(htmlSpaceFiles.js || "").replace(/<\/script/gi, "<\\/script");
+    if(/<\/head>/i.test(doc)){
+      doc = doc.replace(/<\/head>/i, "<style>\n" + css + "\n<\/style>\n</head>");
+    }else if(/<body[^>]*>/i.test(doc)){
+      doc = doc.replace(/<body[^>]*>/i, "$&<style>\n" + css + "\n</style>");
+    }else{
+      doc = "<style>\n" + css + "\n</style>\n" + doc;
+    }
+    if(/<\/body>/i.test(doc)){
+      doc = doc.replace(/<\/body>/i, "<script>\n" + js + "\n<\/script>\n</body>");
+    }else{
+      doc = doc + "\n<script>\n" + js + "\n<\/script>";
+    }
+    return doc;
+  }
+  function runHtmlSpacePreview(){
+    saveHtmlSpaceNow();
+    var frame = $("htmlSpacePreview");
+    if(frame) frame.srcdoc = composeHtmlSpace();
+    htmlSpaceRan = true;
+    htmlSpaceSetStatus("Preview updated \u2014 your HTML only, no AI involved.");
+  }
+  function syncHtmlSpaceFileTabs(){
+    document.querySelectorAll("[data-html-file]").forEach(function(btn){
+      btn.classList.toggle("space-file-active", btn.getAttribute("data-html-file") === htmlSpaceActive);
+    });
+    var label = $("htmlSpaceFileLabel");
+    if(label) label.textContent = htmlSpaceActive === "html" ? "index.html" : htmlSpaceActive === "css" ? "styles.css" : "script.js";
+  }
+  function switchHtmlSpaceFile(name){
+    if(["html","css","js"].indexOf(name) < 0) return;
+    var ed = $("htmlSpaceEditor");
+    if(ed) htmlSpaceFiles[htmlSpaceActive] = ed.value;
+    htmlSpaceActive = name;
+    if(ed) ed.value = htmlSpaceFiles[name] || "";
+    syncHtmlSpaceFileTabs();
+    saveHtmlSpaceNow();
+  }
+  function switchSpaceTab(tab){
+    var isHtml = tab !== "sketch";
+    var hp = $("spaceHtmlPanel"), sp = $("spaceSketchPanel");
+    if(hp) hp.style.display = isHtml ? "" : "none";
+    if(sp) sp.style.display = isHtml ? "none" : "";
+    var th = $("spaceTabHtmlBtn"), ts = $("spaceTabSketchBtn");
+    if(th) th.classList.toggle("space-tab-active", isHtml);
+    if(ts) ts.classList.toggle("space-tab-active", !isHtml);
+    if(isHtml && !htmlSpaceRan) runHtmlSpacePreview();
+  }
+  function openMySpace(tab){
+    var overlay = $("mySpaceOverlay");
+    if(!overlay) return;
+    overlay.classList.add("open");
+    overlay.setAttribute("aria-hidden", "false");
+    switchSpaceTab(tab || "html");
+  }
+  function closeMySpace(){
+    saveHtmlSpaceNow();
+    var overlay = $("mySpaceOverlay");
+    if(overlay){
+      overlay.classList.remove("open");
+      overlay.setAttribute("aria-hidden", "true");
+    }
+  }
+  (function initMySpace(){
+    var ed = $("htmlSpaceEditor");
+    if(ed) ed.value = htmlSpaceFiles[htmlSpaceActive] || "";
+    syncHtmlSpaceFileTabs();
+    var openBtn = $("mySpaceBtn");
+    if(openBtn) openBtn.addEventListener("click", function(){
+      closeDrawer();
+      openMySpace("html");
+    });
+    var closeBtn = $("mySpaceCloseBtn");
+    if(closeBtn) closeBtn.addEventListener("click", closeMySpace);
+    var tabHtml = $("spaceTabHtmlBtn"), tabSketch = $("spaceTabSketchBtn");
+    if(tabHtml) tabHtml.addEventListener("click", function(){ switchSpaceTab("html"); });
+    if(tabSketch) tabSketch.addEventListener("click", function(){ switchSpaceTab("sketch"); });
+    document.querySelectorAll("[data-html-file]").forEach(function(btn){
+      btn.addEventListener("click", function(){ switchHtmlSpaceFile(btn.getAttribute("data-html-file")); });
+    });
+    if(ed) ed.addEventListener("input", function(){
+      if(htmlSpaceSaveTimer) clearTimeout(htmlSpaceSaveTimer);
+      htmlSpaceSaveTimer = setTimeout(function(){
+        saveHtmlSpaceNow();
+        htmlSpaceSetStatus("Saved on this phone \u00B7 tap Run preview to refresh.");
+      }, 400);
+    });
+    var runBtn = $("htmlSpaceRunBtn");
+    if(runBtn) runBtn.addEventListener("click", runHtmlSpacePreview);
+    var clearBtn = $("htmlSpaceClearBtn");
+    if(clearBtn) clearBtn.addEventListener("click", function(){
+      if(ed) ed.value = "";
+      htmlSpaceFiles[htmlSpaceActive] = "";
+      saveHtmlSpaceNow();
+      htmlSpaceSetStatus("File cleared \u2014 tap Run preview to see the change.");
+    });
+    var downloadBtn = $("htmlSpaceDownloadBtn");
+    if(downloadBtn) downloadBtn.addEventListener("click", function(){
+      saveHtmlSpaceNow();
+      try{
+        var blob = new Blob([composeHtmlSpace()], { type: "text/html" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "my-space.html";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function(){ try{ URL.revokeObjectURL(url); }catch(e){} }, 4000);
+        htmlSpaceSetStatus("Downloaded my-space.html (index + styles + script combined).");
+      }catch(e){
+        htmlSpaceSetStatus("Download is not supported in this preview.");
+      }
+    });
+  })();
 
   /* ================= API key inputs ================= */
   function updateEngineStatus(){
