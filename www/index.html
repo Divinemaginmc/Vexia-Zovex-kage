@@ -140,14 +140,6 @@
   .boot-title{font-size:clamp(34px,9vw,78px);font-weight:900;font-style:italic;letter-spacing:.16em;text-transform:uppercase;color:#fff;text-shadow:-3px 0 0 rgba(0,235,255,.85),3px 0 0 rgba(255,42,165,.85),0 0 36px rgba(145,70,255,.7);opacity:0;transform:scale(1.45);transition:transform .28s cubic-bezier(.12,.95,.25,1),opacity .12s ease-out;padding-left:.16em}
   .boot-sub{margin-top:12px;padding:5px 14px;border-left:2px solid #ff2ea5;border-right:2px solid #0de0ff;font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:rgba(255,255,255,.82);opacity:0;transition:opacity .3s ease .12s}
   .boot-stage.boot-slam .boot-kicker,.boot-stage.boot-slam .boot-title,.boot-stage.boot-slam .boot-sub{opacity:1;transform:scale(1) translateY(0)}
-  .boot-welcome{position:absolute;inset:0;z-index:14;display:flex;align-items:flex-end;justify-content:center;padding:24px 20px calc(28px + env(safe-area-inset-bottom,0px));opacity:0;visibility:hidden;transform:translateY(14px) scale(.98);transition:opacity .5s ease,transform .5s cubic-bezier(.16,1,.3,1),visibility .5s}
-  .boot-welcome.boot-show{opacity:1;visibility:visible;transform:none}
-  .boot-card{width:min(100%,380px);text-align:center;padding:30px 26px 24px;border-radius:26px;background:rgba(16,16,22,.62);border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.09);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
-  .boot-card-orb{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;background:radial-gradient(circle at 36% 32%,#7eeeff,#38bdf8 38%,#818cf8 66%,#e879f9 100%);box-shadow:0 0 26px rgba(129,140,248,.55),inset 0 0 14px rgba(255,255,255,.35)}
-  .boot-welcome-title{font-size:23px;font-weight:800;letter-spacing:.02em;margin-bottom:8px}
-  .boot-welcome-sub{font-size:13px;line-height:1.55;color:rgba(255,255,255,.72);margin:0 0 22px}
-  .boot-continue{width:100%;padding:15px 20px;border:none;border-radius:999px;font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#fff;cursor:pointer;background:linear-gradient(90deg,#0891b2,#7c3aed,#db2777);box-shadow:0 10px 30px rgba(147,51,234,.45),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .15s ease}
-  .boot-continue:active{transform:scale(.97)}
   @media (prefers-reduced-motion: reduce){#bootIntro,.boot-reticle,.boot-flash,.boot-welcome{transition:none}}
   .empty-title{margin:0;font-size:31px;font-weight:700;letter-spacing:-.02em}
   .empty-sub{margin:10px 0 0;color:var(--muted);font-size:14px;letter-spacing:.01em}
@@ -321,6 +313,29 @@
   }
   #chatSearch::placeholder{color:var(--faint)}
   #chatSearch:focus{border-color:rgba(129,140,248,.45)}
+  .drawer-newchat{
+    width:100%;display:flex;align-items:center;justify-content:center;gap:9px;margin-top:12px;
+    padding:13px 16px;border:none;border-radius:999px;cursor:pointer;
+    font-family:inherit;font-size:14.5px;font-weight:650;color:#fff;
+    background:linear-gradient(90deg,#0891b2,#7c3aed,#db2777);
+    box-shadow:0 10px 26px rgba(124,58,237,.38),inset 0 1px 0 rgba(255,255,255,.28);
+    transition:transform .15s ease;
+  }
+  .drawer-newchat:active{transform:scale(.97)}
+  .drawer-nav{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:2px}
+  .drawer-row{
+    display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+    padding:11px 10px;border-radius:13px;font-family:inherit;font-size:14.5px;font-weight:560;color:var(--text);
+    background:transparent;border:none;cursor:pointer;transition:background .15s ease;
+  }
+  .drawer-row svg{flex:0 0 auto;color:var(--muted)}
+  .drawer-row>span{flex:1 1 auto}
+  .drawer-row .drawer-row-chev{flex:0 0 auto;color:var(--faint);font-size:18px;line-height:1}
+  .drawer-row:hover{background:rgba(255,255,255,.045)}
+  .drawer-row:active{background:rgba(255,255,255,.08)}
+  [data-theme="light"] .drawer-nav{border-top-color:rgba(0,0,0,.08)}
+  [data-theme="light"] .drawer-row:hover{background:rgba(0,0,0,.04)}
+  [data-theme="light"] .drawer-row:active{background:rgba(0,0,0,.07)}
   .chat-list{flex:1 1 auto;overflow-y:auto;padding:6px 10px 14px;-webkit-overflow-scrolling:touch}
   .chat-list-label{font-size:11px;font-weight:650;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);padding:10px 10px 6px}
   .chat-item{
@@ -329,6 +344,7 @@
   }
   .chat-item.active{background:rgba(255,255,255,.06)}
   .chat-item:hover{background:rgba(255,255,255,.045)}
+  .chat-active-dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:#38BDF8;align-self:center;margin:0 2px;box-shadow:0 0 8px rgba(56,189,248,.8)}
   .chat-main{flex:1 1 auto;min-width:0;text-align:left;padding:10px 10px 10px 12px;border-radius:13px}
   .chat-title{font-size:14.5px;font-weight:560;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .chat-meta{font-size:12px;color:var(--faint);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -337,7 +353,7 @@
     color:var(--faint);font-size:19px;border-radius:13px;transition:color .15s,background .15s;
   }
   .chat-del:active{color:#FDA4AF;background:rgba(255,255,255,.05)}
-  .chat-empty{padding:26px 16px;text-align:center;color:var(--faint);font-size:13.5px;line-height:1.6}
+  .chat-empty{padding:12px 12px 18px;text-align:left;color:var(--faint);font-size:13px;line-height:1.55}
   .drawer-footer{
     flex:0 0 auto;border-top:1px solid var(--line);
     padding:12px 14px calc(12px + var(--sab));
@@ -591,14 +607,6 @@
       <div class="boot-title">Vexia Zovex</div>
       <div class="boot-sub">v1.0 — Kaze</div>
     </div>
-    <div class="boot-welcome" id="bootWelcome">
-      <div class="boot-card">
-        <div class="boot-card-orb" aria-hidden="true"></div>
-        <div class="boot-welcome-title">Welcome to Vexia Zovex</div>
-        <p class="boot-welcome-sub">Your pocket companion is online.<br>v1.0 — Kaze • Forged by Vexia Studio</p>
-        <button class="boot-continue" id="bootContinue" type="button">Continue →</button>
-      </div>
-    </div>
   </div>
 
 <script>
@@ -610,8 +618,6 @@
   var stage = document.getElementById("bootStage");
   var reticle = document.getElementById("bootReticle");
   var flash = document.getElementById("bootFlash");
-  var welcome = document.getElementById("bootWelcome");
-  var btnContinue = document.getElementById("bootContinue");
 
   var reduced = false;
   try{ reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(e){}
@@ -872,8 +878,7 @@
     if(gl) drawFrame(DURATION, 1);
     stage.classList.remove("boot-slam");
     reticle.classList.remove("boot-lock");
-    if(firstRun){ welcome.classList.add("boot-show"); }
-    else { autoEnter(); }
+    autoEnter();
   }
   function cleanupIntro(){
     if(gl){ try{ var ext = gl.getExtension("WEBGL_lose_context"); if(ext) ext.loseContext(); }catch(e){} }
@@ -887,16 +892,9 @@
     window.removeEventListener("resize", resize);
     setTimeout(cleanupIntro, 520);
   }
-  function dismiss(){
-    if(dismissed) return;
-    ensureAudio();
-    stingSfx();
-    boomSfx(0.42, 1.0);
-    exitIntro();
-  }
   function autoEnter(){
     if(dismissed) return;
-    if(audioCtx){ stingSfx(); boomSfx(0.35, 1.0); }
+    if(firstRun && audioCtx){ stingSfx(); boomSfx(0.35, 1.0); }
     exitIntro();
   }
   function frame(now){
@@ -922,8 +920,7 @@
     rafId = requestAnimationFrame(frame);
   }
 
-  if(btnContinue) btnContinue.addEventListener("click", function(ev){ ev.stopPropagation(); dismiss(); });
-  root.addEventListener("pointerdown", function(){ ensureAudio(); });
+  root.addEventListener("pointerdown", function(){ if(firstRun) ensureAudio(); });
 
   if(reduced || !gl || !hasRaf){
     if(!gl) canvas.style.display = "none";
@@ -1013,6 +1010,20 @@
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
         <input type="search" id="chatSearch" placeholder="Search conversations..." aria-label="Search conversations" autocomplete="off">
       </div>
+      <button class="drawer-newchat" id="drawerNewChat" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>New chat</span>
+      </button>
+      <div class="drawer-nav">
+        <button class="drawer-row" id="vaultBtn" type="button">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1z"/></svg>
+          <span>Living Memory Vault</span><span class="drawer-row-chev" aria-hidden="true">›</span>
+        </button>
+      <button class="drawer-row" id="settingsBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Zovex Settings</span><span class="drawer-row-chev" aria-hidden="true">›</span>
+      </button>
+      </div>
     </div>
     <nav class="chat-list" id="chatList" aria-label="Saved conversations"></nav>
     <div class="drawer-footer">
@@ -1020,10 +1031,6 @@
       <button class="theme-toggle-btn" id="themeToggleBtn" aria-label="Switch to light theme" title="Light theme">
         <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-      </button>
-      <button class="settings-open-btn" id="settingsBtn">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        Zovex Settings
       </button>
     </div>
   </aside>
@@ -1587,7 +1594,9 @@
       del.setAttribute("aria-label", "Delete conversation: " + (chat.title || "New Chat"));
       del.textContent = "\u00D7";
 
-      item.appendChild(main); item.appendChild(del);
+      item.appendChild(main);
+      if(chat.id === activeChat.id){ var dot = document.createElement("span"); dot.className = "chat-active-dot"; dot.setAttribute("aria-hidden", "true"); item.appendChild(dot); }
+      item.appendChild(del);
       chatListEl.appendChild(item);
     });
 
@@ -1741,6 +1750,9 @@
     settingsSheet.setAttribute("aria-hidden","true");
   }
   $("settingsBtn").addEventListener("click", function(){ closeDrawer(); openSettings(); });
+  var drawerNewChatBtn = $("drawerNewChat"), vaultBtn = $("vaultBtn");
+  if(drawerNewChatBtn) drawerNewChatBtn.addEventListener("click", function(){ closeDrawer(); startNewChat(); });
+  if(vaultBtn) vaultBtn.addEventListener("click", function(){ closeDrawer(); openSettings(); });
   $("pillBtn").addEventListener("click", openSettings);
   $("settingsCloseBtn").addEventListener("click", closeSettings);
 
