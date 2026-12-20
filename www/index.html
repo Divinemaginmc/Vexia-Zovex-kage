@@ -308,7 +308,7 @@
     margin:0 2px 8px;padding:10px 10px 8px;border:1px solid var(--line);border-radius:18px;
     background:rgba(22,22,26,.88);box-shadow:0 10px 28px rgba(0,0,0,.45);
   }
-  .attach-tray[hidden]{display:none!important}
+  [hidden]{display:none!important}
   .attach-list{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 4px}
   .attach-thumb{position:relative;flex:0 0 auto;width:68px}
   .attach-thumb img{
@@ -2530,22 +2530,27 @@
   function rasterizeAiHtml(htmlText){
     return new Promise(function(resolve, reject){
       var dims;
-      try{
-        dims = aiHtmlDims(htmlText);
-        var parsed = new DOMParser().parseFromString(htmlText, "text/html");
-        var styles = "";
-        parsed.querySelectorAll("style").forEach(function(st){ styles += st.textContent + "\n"; });
-        var bodyClone = parsed.body ? parsed.body.cloneNode(true) : null;
-        if(bodyClone) bodyClone.querySelectorAll("script").forEach(function(n){ n.remove(); });
-        var ser = new XMLSerializer();
-        var bodyXml = "";
-        if(bodyClone){
-          for(var i = 0; i < bodyClone.childNodes.length; i++) bodyXml += ser.serializeToString(bodyClone.childNodes[i]);
-        }
-        var styleXml = styles ? "<style xmlns=\"http://www.w3.org/1999/xhtml\">" + styles.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</style>" : "";
-        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + dims.w + "\" height=\"" + dims.h + "\" viewBox=\"0 0 " + dims.w + " " + dims.h + "\"><foreignObject width=\"100%\" height=\"100%\"><div xmlns=\"http://www.w3.org/1999/xhtml\">" + styleXml + bodyXml + "</div></foreignObject></svg>";
-        var url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+      try{ dims = aiHtmlDims(htmlText); }catch(e){ reject(e && e.message ? e : new Error("capture failed")); return; }
+      var parsed = new DOMParser().parseFromString(htmlText, "text/html");
+      parsed.querySelectorAll("script").forEach(function(n){ n.remove(); });
+      var ser = new XMLSerializer();
+      var styles = "";
+      parsed.querySelectorAll("style").forEach(function(st){ styles += st.textContent + "\n"; });
+      var svgEl = parsed.body ? parsed.body.querySelector("svg") : null;
+      var onlySvg = !!(svgEl && parsed.body && parsed.body.children.length === 1);
+      function loadSvgImage(markup, done){
+        var url = URL.createObjectURL(new Blob([markup], { type: "image/svg+xml;charset=utf-8" }));
         var img = new Image();
+        var settled = false;
+        var timer = null;
+        function finish(err, shot){
+          if(settled) return;
+          settled = true;
+          if(timer) clearTimeout(timer);
+          try{ URL.revokeObjectURL(url); }catch(e){}
+          done(err, shot);
+        }
+        timer = setTimeout(function(){ finish(new Error("capture timed out in this WebView")); }, 12000);
         img.onload = function(){
           try{
             var cv = document.createElement("canvas");
@@ -2553,17 +2558,39 @@
             var cx = cv.getContext("2d");
             if(!cx) throw new Error("Canvas unavailable for capture");
             cx.drawImage(img, 0, 0, dims.w, dims.h);
-            try{ URL.revokeObjectURL(url); }catch(e){}
-            resolve({ dataUrl: cv.toDataURL("image/png"), w: dims.w, h: dims.h, canvas: cv });
-          }catch(e){
-            reject(new Error("the browser refused the capture (external assets or this WebView)"));
-          }
+            finish(null, { dataUrl: cv.toDataURL("image/png"), w: dims.w, h: dims.h, canvas: cv });
+          }catch(e){ finish(e); }
         };
-        img.onerror = function(){ reject(new Error("this HTML could not be rasterized here — inline SVG captures best")); };
+        img.onerror = function(){ finish(new Error("image load failed")); };
         img.src = url;
-      }catch(e){
-        reject(e && e.message ? e : new Error("capture failed"));
       }
+      function tryDirect(done){
+        if(!onlySvg){ done(new Error("document is not a bare SVG")); return; }
+        var clone = svgEl.cloneNode(true);
+        clone.querySelectorAll("script").forEach(function(n){ n.remove(); });
+        clone.setAttribute("width", String(dims.w));
+        clone.setAttribute("height", String(dims.h));
+        if(!clone.getAttribute("xmlns")) clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        loadSvgImage(ser.serializeToString(clone), done);
+      }
+      function tryForeign(done){
+        var bodyClone = parsed.body ? parsed.body.cloneNode(true) : null;
+        var bodyXml = "";
+        if(bodyClone){
+          for(var i = 0; i < bodyClone.childNodes.length; i++) bodyXml += ser.serializeToString(bodyClone.childNodes[i]);
+        }
+        var styleXml = styles ? "<style xmlns=\"http://www.w3.org/1999/xhtml\">" + styles.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</style>" : "";
+        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + dims.w + "\" height=\"" + dims.h + "\" viewBox=\"0 0 " + dims.w + " " + dims.h + "\"><foreignObject width=\"100%\" height=\"100%\"><div xmlns=\"http://www.w3.org/1999/xhtml\">" + styleXml + bodyXml + "</div></foreignObject></svg>";
+        loadSvgImage(svg, done);
+      }
+      tryDirect(function(err1, shot1){
+        if(!err1 && shot1){ resolve(shot1); return; }
+        tryForeign(function(err2, shot2){
+          if(!err2 && shot2){ resolve(shot2); return; }
+          var why = (err2 && err2.message) || (err1 && err1.message) || "unknown error";
+          reject(new Error("the browser refused the capture \u2014 " + String(why).slice(0, 90) + " (external assets or this WebView)"));
+        });
+      });
     });
   }
   function buildAiHtmlCard(htmlText, lang){
@@ -5492,7 +5519,7 @@
     if(!s) return false;
     var verb = /\b(make|create|draw|design|generate|paint|build|render)\b/;
     var noun = /\b(images?|pictures?|art|poster|logo|drawing|illustration|artwork)\b/;
-    var subject = /\b(sun|moon|star|heart|flower|cat|mountain|mountains|ocean|house|landscape|scene|sunset|sunrise)\b/;
+    var subject = /\b(sun|moon|star|heart|flower|cat|goat|dog|cow|mountain|mountains|ocean|house|landscape|scene|sunset|sunrise)\b/;
     if(verb.test(s) && (noun.test(s) || subject.test(s))) return true;
     if(/\busing html\b/.test(s) && (noun.test(s) || subject.test(s) || verb.test(s))) return true;
     if(/\bhtml\b/.test(s) && noun.test(s) && verb.test(s)) return true;
@@ -5525,14 +5552,14 @@
     });
     var secondary = SECONDARY[primaryName] || "#155e75";
     var subject = "orb";
-    ["sun", "moon", "star", "heart", "mountain", "ocean", "flower", "house", "cat"].forEach(function(k){
+    ["sun", "moon", "star", "heart", "mountain", "ocean", "flower", "house", "cat", "goat", "dog", "cow"].forEach(function(k){
       if(subject !== "orb") return;
       if(k === "mountain"){ if(/\b(mountain|mountains|landscape|hill|hills)\b/.test(s)) subject = "mountain"; }
       else if(k === "ocean"){ if(/\b(ocean|sea|wave|waves|beach)\b/.test(s)) subject = "ocean"; }
       else if(new RegExp("\\b" + k + "\\b").test(s)) subject = k;
     });
     if(/\b(sunset|sunrise)\b/.test(s) && subject === "orb") subject = "sun";
-    var labelWord = { sun: "Sun", moon: "Moon", star: "Star", heart: "Heart", mountain: "Mountains", ocean: "Ocean", flower: "Flower", house: "House", cat: "Cat", orb: "Zovex Art" }[subject];
+    var labelWord = { sun: "Sun", moon: "Moon", star: "Star", heart: "Heart", mountain: "Mountains", ocean: "Ocean", flower: "Flower", house: "House", cat: "Cat", goat: "Goat", dog: "Dog", cow: "Cow", orb: "Zovex Art" }[subject];
     var label = (primaryName && primaryName !== "sunset" ? primaryName.charAt(0).toUpperCase() + primaryName.slice(1) + " " : "") + labelWord;
     var stars = "";
     if(/\b(night|dark|star|stars|space|galaxy|moon)\b/.test(s) || subject === "moon" || subject === "star"){
@@ -5586,6 +5613,50 @@
       art = "<rect x=\"300\" y=\"310\" width=\"210\" height=\"165\" fill=\"#1f2937\" stroke=\"" + primary + "\" stroke-width=\"5\"/><polygon points=\"275,318 405,215 535,318\" fill=\"" + primary + "\"/><rect x=\"385\" y=\"395\" width=\"42\" height=\"80\" fill=\"#0b0d12\"/><rect x=\"318\" y=\"340\" width=\"42\" height=\"42\" fill=\"#fde68a\"/><rect x=\"450\" y=\"340\" width=\"42\" height=\"42\" fill=\"#fde68a\"/><circle cx=\"140\" cy=\"140\" r=\"52\" fill=\"#fbbf24\"/>";
     }else if(subject === "cat"){
       art = "<polygon points=\"312,238 348,150 392,222\" fill=\"" + primary + "\"/><polygon points=\"498,238 462,150 418,222\" fill=\"" + primary + "\"/><polygon points=\"328,218 350,176 372,214\" fill=\"#f9a8d4\"/><polygon points=\"482,218 460,176 438,214\" fill=\"#f9a8d4\"/><circle cx=\"405\" cy=\"310\" r=\"118\" fill=\"" + primary + "\"/><circle cx=\"362\" cy=\"300\" r=\"13\" fill=\"#0b0d12\"/><circle cx=\"448\" cy=\"300\" r=\"13\" fill=\"#0b0d12\"/><polygon points=\"405,338 390,358 420,358\" fill=\"#f9a8d4\"/><path d=\"M405,358 C405,372 388,374 378,366 M405,358 C405,372 422,374 432,366\" stroke=\"#0b0d12\" stroke-width=\"4\" fill=\"none\" stroke-linecap=\"round\"/><g stroke=\"#ffffff\" stroke-width=\"3\" opacity=\"0.8\" stroke-linecap=\"round\"><line x1=\"250\" y1=\"330\" x2=\"330\" y2=\"342\"/><line x1=\"250\" y1=\"362\" x2=\"330\" y2=\"356\"/><line x1=\"560\" y1=\"330\" x2=\"480\" y2=\"342\"/><line x1=\"560\" y1=\"362\" x2=\"480\" y2=\"356\"/></g>";
+    }else if(subject === "goat"){
+      art = "<circle cx=\"400\" cy=\"295\" r=\"170\" fill=\"url(#glow)\"/>"
+        + "<ellipse cx=\"400\" cy=\"478\" rx=\"195\" ry=\"105\" fill=\"" + secondary + "\"/>"
+        + "<path d=\"M348,202 C305,120 248,100 202,140\" stroke=\"" + secondary + "\" stroke-width=\"27\" fill=\"none\" stroke-linecap=\"round\"/>"
+        + "<path d=\"M452,202 C495,120 552,100 598,140\" stroke=\"" + secondary + "\" stroke-width=\"27\" fill=\"none\" stroke-linecap=\"round\"/>"
+        + "<ellipse cx=\"282\" cy=\"272\" rx=\"56\" ry=\"25\" fill=\"" + primary + "\" transform=\"rotate(38 282 272)\"/>"
+        + "<ellipse cx=\"518\" cy=\"272\" rx=\"56\" ry=\"25\" fill=\"" + primary + "\" transform=\"rotate(-38 518 272)\"/>"
+        + "<ellipse cx=\"400\" cy=\"305\" rx=\"108\" ry=\"128\" fill=\"" + primary + "\"/>"
+        + "<polygon points=\"372,398 428,398 400,478\" fill=\"" + secondary + "\"/>"
+        + "<ellipse cx=\"400\" cy=\"372\" rx=\"60\" ry=\"46\" fill=\"#ffffff\" opacity=\"0.28\"/>"
+        + "<ellipse cx=\"378\" cy=\"370\" rx=\"9\" ry=\"6\" fill=\"#0b0d12\"/>"
+        + "<ellipse cx=\"422\" cy=\"370\" rx=\"9\" ry=\"6\" fill=\"#0b0d12\"/>"
+        + "<path d=\"M382,394 Q400,404 418,394\" stroke=\"#0b0d12\" stroke-width=\"5\" fill=\"none\" stroke-linecap=\"round\"/>"
+        + "<circle cx=\"363\" cy=\"298\" r=\"14\" fill=\"#0b0d12\"/><circle cx=\"437\" cy=\"298\" r=\"14\" fill=\"#0b0d12\"/>"
+        + "<circle cx=\"368\" cy=\"293\" r=\"4.5\" fill=\"#ffffff\"/><circle cx=\"442\" cy=\"293\" r=\"4.5\" fill=\"#ffffff\"/>"
+        + "<polygon points=\"378,182 392,208 404,180 416,208 428,184 424,222 376,222\" fill=\"" + secondary + "\"/>";
+    }else if(subject === "dog"){
+      art = "<circle cx=\"400\" cy=\"295\" r=\"170\" fill=\"url(#glow)\"/>"
+        + "<ellipse cx=\"400\" cy=\"482\" rx=\"200\" ry=\"105\" fill=\"" + secondary + "\"/>"
+        + "<ellipse cx=\"276\" cy=\"312\" rx=\"47\" ry=\"108\" fill=\"" + secondary + "\" transform=\"rotate(16 276 312)\"/>"
+        + "<ellipse cx=\"524\" cy=\"312\" rx=\"47\" ry=\"108\" fill=\"" + secondary + "\" transform=\"rotate(-16 524 312)\"/>"
+        + "<ellipse cx=\"400\" cy=\"300\" rx=\"122\" ry=\"116\" fill=\"" + primary + "\"/>"
+        + "<ellipse cx=\"328\" cy=\"238\" rx=\"40\" ry=\"29\" fill=\"" + secondary + "\" opacity=\"0.5\" transform=\"rotate(-18 328 238)\"/>"
+        + "<ellipse cx=\"400\" cy=\"356\" rx=\"74\" ry=\"56\" fill=\"#f8fafc\" opacity=\"0.95\"/>"
+        + "<ellipse cx=\"400\" cy=\"334\" rx=\"27\" ry=\"19\" fill=\"#0b0d12\"/>"
+        + "<path d=\"M400,352 L400,374 M400,374 Q379,392 361,380 M400,374 Q421,392 439,380\" stroke=\"#0b0d12\" stroke-width=\"5\" fill=\"none\" stroke-linecap=\"round\"/>"
+        + "<ellipse cx=\"400\" cy=\"402\" rx=\"18\" ry=\"23\" fill=\"#fb7185\"/>"
+        + "<circle cx=\"354\" cy=\"286\" r=\"15\" fill=\"#0b0d12\"/><circle cx=\"446\" cy=\"286\" r=\"15\" fill=\"#0b0d12\"/>"
+        + "<circle cx=\"359\" cy=\"281\" r=\"5\" fill=\"#ffffff\"/><circle cx=\"451\" cy=\"281\" r=\"5\" fill=\"#ffffff\"/>";
+    }else if(subject === "cow"){
+      art = "<circle cx=\"400\" cy=\"295\" r=\"170\" fill=\"url(#glow)\"/>"
+        + "<ellipse cx=\"400\" cy=\"482\" rx=\"200\" ry=\"105\" fill=\"" + secondary + "\"/>"
+        + "<path d=\"M324,208 C302,186 286,186 272,208\" stroke=\"#e5e7eb\" stroke-width=\"19\" fill=\"none\" stroke-linecap=\"round\"/>"
+        + "<path d=\"M476,208 C498,186 514,186 528,208\" stroke=\"#e5e7eb\" stroke-width=\"19\" fill=\"none\" stroke-linecap=\"round\"/>"
+        + "<ellipse cx=\"266\" cy=\"268\" rx=\"58\" ry=\"25\" fill=\"" + primary + "\" transform=\"rotate(-14 266 268)\"/>"
+        + "<ellipse cx=\"534\" cy=\"268\" rx=\"58\" ry=\"25\" fill=\"" + primary + "\" transform=\"rotate(14 534 268)\"/>"
+        + "<ellipse cx=\"400\" cy=\"300\" rx=\"114\" ry=\"124\" fill=\"" + primary + "\"/>"
+        + "<polygon points=\"376,182 392,210 404,180 418,210 430,184 426,224 374,224\" fill=\"" + secondary + "\"/>"
+        + "<ellipse cx=\"400\" cy=\"380\" rx=\"90\" ry=\"59\" fill=\"#f9a8d4\"/>"
+        + "<ellipse cx=\"367\" cy=\"380\" rx=\"14\" ry=\"10\" fill=\"#831843\"/>"
+        + "<ellipse cx=\"433\" cy=\"380\" rx=\"14\" ry=\"10\" fill=\"#831843\"/>"
+        + "<path d=\"M374,420 Q400,432 426,420\" stroke=\"#831843\" stroke-width=\"5\" fill=\"none\" stroke-linecap=\"round\"/>"
+        + "<circle cx=\"357\" cy=\"294\" r=\"14\" fill=\"#0b0d12\"/><circle cx=\"443\" cy=\"294\" r=\"14\" fill=\"#0b0d12\"/>"
+        + "<circle cx=\"362\" cy=\"289\" r=\"4.5\" fill=\"#ffffff\"/><circle cx=\"448\" cy=\"289\" r=\"4.5\" fill=\"#ffffff\"/>";
     }
     var doc = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>" + escapeXmlText(label) + " — Zovex Vision HTML</title>\n<style>body{margin:0;background:#0b0d12;font-family:system-ui,sans-serif}svg{display:block;width:100%;height:auto}</style>\n</head>\n<body>\n" +
       "<svg width=\"800\" height=\"600\" viewBox=\"0 0 800 600\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"" + escapeXmlText(label) + "\">\n" +
