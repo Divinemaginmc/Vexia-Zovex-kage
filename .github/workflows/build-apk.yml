@@ -23,11 +23,11 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Set up Java 17
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Install Capacitor & Generate Android Shell
         run: |
@@ -84,9 +84,10 @@ jobs:
             exit 1
           fi
 
-          # JKS starts FE ED FE ED; PKCS12 is DER (30 ...). Java 17 defaults to
-          # PKCS12, so a JKS store must declare its type explicitly or AGP's
-          # ASN.1 parser reads tag 254 and fails: "Tag number over 30 is not supported".
+          # JKS starts FE ED FE ED; PKCS12 is DER (30 ...). The detected type
+          # is needed to open the store correctly below; AGP's own PKCS12
+          # reader rejects modern PBES2/AES stores ("Tag number over 30"),
+          # so the store is re-encoded as JKS before signing.
           magic=$(head -c 4 android/app/release.keystore | od -An -tx1 | tr -d ' \n')
           case "$magic" in
             feedfeed) store_type="JKS" ;;
@@ -101,11 +102,21 @@ jobs:
           echo "::warning::Keystore diagnostic: $size bytes, magic=$magic, detected type=$store_type"
           echo "VEXIA_STORE_TYPE=$store_type" >> "$GITHUB_ENV"
 
-          # Open the store with the secret password. keytool's own wording is
-          # surfaced as an annotation so the failure is readable without logs.
-          if ! keytool -list -keystore android/app/release.keystore -storetype "$store_type" -storepass "$VEXIA_KEYSTORE_PASS" >/tmp/vexia-ks-list.txt 2>/tmp/vexia-keytool.err; then
-            echo "::error::Cannot open keystore ($store_type) with VEXIA_KEYSTORE_PASS: $(tr '\n' ' ' < /tmp/vexia-keytool.err | head -c 300)"
-            echo "::error::Fix: VEXIA_KEYSTORE_PASS must be the exact password of the keystore encoded in VEXIA_KEYSTORE_BASE64 (or re-encode a keystore whose password you know)."
+          # Re-encode the store as JKS for signing (see above). This also
+          # proves VEXIA_KEYSTORE_PASS opens the store; keytool's own wording
+          # is surfaced as an annotation so it is readable without logs.
+          effective_key_pass="${VEXIA_KEY_PASS:-$VEXIA_KEYSTORE_PASS}"
+          if ! keytool -importkeystore -srckeystore android/app/release.keystore -srcstoretype "$store_type" -srcstorepass "$VEXIA_KEYSTORE_PASS" -srckeypass "$effective_key_pass" -destkeystore /tmp/vexia-release.jks -deststoretype JKS -deststorepass "$VEXIA_KEYSTORE_PASS" -destkeypass "$effective_key_pass" -noprompt >/tmp/vexia-conv.log 2>&1; then
+            echo "::error::Cannot open/convert keystore ($store_type) with the VEXIA_KEYSTORE_PASS/VEXIA_KEY_PASS secrets: $(tr '\n' ' ' < /tmp/vexia-conv.log | head -c 400)"
+            echo "::error::Fix: VEXIA_KEYSTORE_PASS (and VEXIA_KEY_PASS, usually the same) must be the exact passwords of the keystore encoded in VEXIA_KEYSTORE_BASE64. If you do not know them, create a NEW keystore with keytool -genkeypair, base64 it, and set BASE64 + PASS to match."
+            exit 1
+          fi
+          mv /tmp/vexia-release.jks android/app/release.keystore
+          store_type="JKS"
+          echo "VEXIA_STORE_TYPE=JKS" >> "$GITHUB_ENV"
+          echo "::warning::Keystore re-encoded as JKS for AGP signing."
+          if ! keytool -list -keystore android/app/release.keystore -storetype JKS -storepass "$VEXIA_KEYSTORE_PASS" >/tmp/vexia-ks-list.txt 2>/tmp/vexia-keytool.err; then
+            echo "::error::Converted JKS cannot be listed: $(tr '\n' ' ' < /tmp/vexia-keytool.err | head -c 300)"
             exit 1
           fi
 
