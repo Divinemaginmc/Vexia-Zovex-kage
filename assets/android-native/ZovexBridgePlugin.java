@@ -752,7 +752,7 @@ public class ZovexBridgePlugin extends Plugin implements TextToSpeech.OnInitList
                 if (text == null || text.trim().isEmpty()) continue;
                 int role = "assistant".equals(turn.optString("role", "user"))
                     ? Content.Role.MODEL : Content.Role.USER;
-                history.add(new Content.Builder().setRole(role).addPart(new TextPart(text)).build());
+                history.add(new Content.Builder().role(role).addPart(new TextPart(text)).build());
             }
             if (history.isEmpty()) {
                 call.reject("Empty prompt for on-device AI");
