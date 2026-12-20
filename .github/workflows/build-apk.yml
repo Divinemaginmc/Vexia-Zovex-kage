@@ -35,6 +35,15 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Install Launcher Icon (Vexia Zovex fluid orb)
+        run: |
+          if [ -d assets/android-res ]; then
+            cp -r assets/android-res/. android/app/src/main/res/
+            echo "Launcher icon installed from assets/android-res"
+          else
+            echo "assets/android-res missing - keeping default Capacitor icon"
+          fi
+
       - name: Configure Version 1.0-kaze & Cleartext/Network Access
         run: |
           sed -i 's/versionName "1.0"/versionName "1.0-kaze"/g' android/app/build.gradle
