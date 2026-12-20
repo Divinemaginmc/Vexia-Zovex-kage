@@ -551,6 +551,36 @@
   .key-status{font-size:12px;color:var(--cyan);min-height:16px;margin-top:2px}
   .engine-live{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
   .settings-foot{text-align:center;color:#3F3F46;font-size:12px;line-height:1.7;padding:6px 0 0}
+  .agent-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+  .agent-report{
+    margin-top:14px;background:#0D0D10;border:1px solid var(--line);border-radius:14px;
+    padding:13px 14px;font-size:12.5px;line-height:1.65;color:#D4D4D8;
+    white-space:pre-wrap;word-break:break-word;max-height:300px;overflow:auto;
+  }
+  .agent-status{font-size:12.5px;color:var(--cyan);min-height:16px;margin-top:10px;line-height:1.5}
+  .agent-input,.agent-textarea{
+    width:100%;background:#0D0D10;border:1px solid var(--line);border-radius:13px;color:var(--text);
+    font-family:inherit;font-size:15px;padding:12px 14px;outline:none;transition:border-color .18s;
+  }
+  .agent-textarea{resize:vertical;min-height:104px;line-height:1.5}
+  .agent-input:focus,.agent-textarea:focus{border-color:rgba(56,189,248,.45)}
+  .agent-input::placeholder,.agent-textarea::placeholder{color:var(--faint)}
+  .agent-field{margin-top:12px}
+  .agent-label{display:block;font-size:12.5px;font-weight:650;color:var(--muted);margin-bottom:7px}
+  .agent-row{display:flex;gap:9px;margin-top:12px}
+  .agent-row .agent-input{flex:1 1 auto;min-width:0}
+  .agent-row input[type="number"]{flex:0 0 86px}
+  .agent-list{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+  .agent-item{
+    display:flex;align-items:flex-start;gap:10px;background:#0D0D10;border:1px solid var(--line);
+    border-radius:14px;padding:12px 10px 12px 14px;
+  }
+  .agent-item-main{flex:1 1 auto;min-width:0}
+  .agent-item-title{font-size:14px;font-weight:650;line-height:1.45;word-break:break-word}
+  .agent-item-meta{font-size:12px;color:var(--faint);line-height:1.5;margin-top:2px;word-break:break-word}
+  .agent-runbtn{flex:0 0 auto;padding:8px 13px;font-size:12.5px}
+  .agent-empty{color:var(--faint);font-size:13.5px;line-height:1.6;padding:4px 2px 0}
+  [data-theme="light"] .agent-report,[data-theme="light"] .agent-input,[data-theme="light"] .agent-textarea,[data-theme="light"] .agent-item{background:#F1F1F4}
 
   /* ---------- Pin dialog / toast ---------- */
   .pin-overlay{
@@ -1137,7 +1167,7 @@
     <div class="settings-head">
       <div>
         <h2>Zovex Settings</h2>
-        <div class="sub">Mind • Origin • Living Memory</div>
+        <div class="sub">Mind • Origin • Living Memory • Experimental</div>
       </div>
       <button class="close-btn" id="settingsCloseBtn" aria-label="Close settings">&times;</button>
     </div>
@@ -1237,6 +1267,113 @@
             </div>
             <p class="key-hint">Free keys are issued at groq.com. If both keys are saved, Groq is tried first, then Gemini, then the keyless Pollinations engine.</p>
             <div class="key-status" id="keyStatus" role="status"></div>
+          </div>
+        </div>
+
+        <!-- Section D — Experimental agent (inspired by Mika) -->
+        <div class="section" id="experimentalSection">
+          <div class="section-head">
+            <span class="section-title">Experimental — Agent</span>
+            <span class="section-note">On-device • Mika-inspired</span>
+          </div>
+
+          <div class="card">
+            <h3>Device self-check <span class="tag">Built</span></h3>
+            <p>Like Mika&rsquo;s compatibility check, Zovex can inspect what this WebView can honestly see: battery, network, screen, storage estimate, timezone and which voice/notification abilities exist here. Nothing leaves the device unless you copy or share the report yourself.</p>
+            <div class="agent-actions">
+              <button class="btn-secondary" id="deviceCheckBtn" type="button">Run self-check</button>
+              <button class="btn-secondary" id="copyDeviceBtn" type="button">Copy report</button>
+            </div>
+            <div class="agent-report" id="deviceReport" role="status">Not run yet. Tap “Run self-check” to compile the on-device report.</div>
+          </div>
+
+          <div class="card">
+            <h3>Voice in / out <span class="tag">Built*</span></h3>
+            <p>Read the last assistant reply aloud with text-to-speech, or dictate into the composer. *Uses the WebView&rsquo;s built-in speech support — if your Android WebView build has none, Zovex will say so instead of pretending.</p>
+            <div class="agent-actions">
+              <button class="btn-secondary" id="speakLastBtn" type="button">Read last reply</button>
+              <button class="btn-secondary" id="stopSpeakBtn" type="button">Stop voice</button>
+              <button class="btn-secondary" id="voiceInputBtn" type="button">Dictate into composer</button>
+            </div>
+            <div class="agent-status" id="voiceStatus" role="status">Voice idle.</div>
+          </div>
+
+          <div class="card">
+            <h3>Quick agent actions <span class="tag">Built</span></h3>
+            <p>Launch the web without leaving Zovex, summarize this chat, share the last reply, or export the whole conversation as a Markdown file.</p>
+            <div class="agent-actions">
+              <button class="btn-secondary" type="button" data-agent-open="https://github.com">GitHub</button>
+              <button class="btn-secondary" type="button" data-agent-open="https://mail.google.com">Gmail</button>
+              <button class="btn-secondary" type="button" data-agent-open="https://www.google.com/maps">Maps</button>
+              <button class="btn-secondary" type="button" data-agent-open="https://www.youtube.com">YouTube</button>
+            </div>
+            <div class="agent-row">
+              <input class="agent-input" id="agentUrlInput" type="text" inputmode="url" placeholder="Open a website… e.g. example.com" aria-label="Website to open" autocomplete="off">
+              <button class="btn-primary" id="agentOpenBtn" type="button">Open</button>
+            </div>
+            <div class="agent-actions">
+              <button class="btn-secondary" id="summarizeChatBtn" type="button">Summarize this chat</button>
+              <button class="btn-secondary" id="shareLastBtn" type="button">Share last reply</button>
+              <button class="btn-secondary" id="exportChatBtn" type="button">Export chat (.md)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Saved routines <span class="tag">Built</span></h3>
+            <p>Save a multi-step routine once, run it any time. One step per line. Supported steps: <span style="color:var(--cyan)">open &lt;url&gt;</span>, <span style="color:var(--cyan)">search &lt;text&gt;</span>, <span style="color:var(--cyan)">speak &lt;text&gt;</span>, <span style="color:var(--cyan)">copy &lt;text&gt;</span>, <span style="color:var(--cyan)">remember &lt;text&gt;</span>, <span style="color:var(--cyan)">ask &lt;prompt&gt;</span>, <span style="color:var(--cyan)">share &lt;text&gt;</span>, <span style="color:var(--cyan)">export chat</span>, <span style="color:var(--cyan)">new chat</span>, <span style="color:var(--cyan)">theme light|dark</span>, <span style="color:var(--cyan)">wait &lt;sec&gt;</span>.</p>
+            <div class="agent-field">
+              <label class="agent-label" for="routineName">Routine name</label>
+              <input class="agent-input" id="routineName" type="text" placeholder="e.g. Morning brief" autocomplete="off">
+            </div>
+            <div class="agent-field">
+              <label class="agent-label" for="routineSteps">Steps — one per line</label>
+              <textarea class="agent-textarea" id="routineSteps" rows="4" placeholder="open https://example.com&#10;speak Good morning&#10;ask Give me today in one sharp paragraph"></textarea>
+            </div>
+            <div class="agent-actions">
+              <button class="btn-primary" id="saveRoutineBtn" type="button" style="min-height:42px;border-radius:999px;padding:0 20px">Save routine</button>
+            </div>
+            <div class="agent-list" id="routineList"></div>
+            <div class="agent-report" id="routineLog" role="status">Routine log is empty. Run a routine and each step will report back here.</div>
+          </div>
+
+          <div class="card">
+            <h3>Reminders <span class="tag">Built*</span></h3>
+            <p>On-device reminders that fire while Zovex is open, and any missed ones fire on your next launch. *True background alarms with Zovex closed need the native companion below.</p>
+            <div class="agent-row">
+              <input class="agent-input" id="reminderText" type="text" placeholder="Remind me to…" aria-label="Reminder text" autocomplete="off">
+              <input class="agent-input" id="reminderMins" type="number" min="1" max="10080" value="10" aria-label="Minutes from now">
+              <button class="btn-primary" id="addReminderBtn" type="button">Add</button>
+            </div>
+            <div class="agent-actions">
+              <button class="btn-secondary" id="notifBtn" type="button">Allow system notifications</button>
+            </div>
+            <div class="agent-list" id="reminderList"></div>
+            <div class="agent-status" id="reminderStatus" role="status"></div>
+          </div>
+
+          <div class="card">
+            <h3>Mini-app templates <span class="tag">Built</span></h3>
+            <p>One tap builds a small interactive tool directly in the chat (powered by Zovex&rsquo;s Intelligent UI). No account, no network needed.</p>
+            <div class="agent-actions">
+              <button class="btn-secondary" type="button" data-miniapp="water">Water tracker</button>
+              <button class="btn-secondary" type="button" data-miniapp="focus">Focus timer</button>
+              <button class="btn-secondary" type="button" data-miniapp="budget">Budget split</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Phone control — roadmap <span class="tag">Planned</span></h3>
+            <div class="lore-row">
+              <div class="lore-key">Built now</div>
+              <div class="lore-val">Everything above: device sense, voice, web launch, share/export, routines, reminders and mini-apps — all inside Zovex.</div>
+            </div>
+            <div class="lore-row">
+              <div class="lore-key">Needs native</div>
+              <div class="lore-val">
+                Truly operating other apps in the background (tap / type / open any app, read other screens, floating “ask about this screen” capsule), calls, SMS/calendar access, background scheduled runs, and a code sandbox. Mika does this with an AccessibilityService + virtual display + phone helper; Zovex is a WebView, so this needs a separate native Android companion plugin — it is <strong>not</strong> faked here.
+                <span class="sub">Inspired by <strong style="color:#EDEDF0">Mika</strong> (wangzan101/Mika, Apache-2.0). Zovex&rsquo;s experimental tools are independent WebView implementations.</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -2315,6 +2452,8 @@
   /* ================= Settings sheet ================= */
   function openSettings(){
     renderMemories();
+    renderAgentRoutines();
+    renderReminders();
     geminiKeyInput.value = apiKeys.gemini || "";
     groqKeyInput.value = apiKeys.groq || "";
     updateEngineStatus();
@@ -2448,6 +2587,519 @@
     });
   });
 
+  /* ================= Experimental agent (Mika-inspired, on-device) ================= */
+  var AGENT_ROUTINES_KEY = "vexia_zovex_agent_routines";
+  var AGENT_REMINDERS_KEY = "vexia_zovex_agent_reminders";
+  var agentRoutines = loadJSON(AGENT_ROUTINES_KEY, []);
+  if(!Array.isArray(agentRoutines)) agentRoutines = [];
+  var agentReminders = loadJSON(AGENT_REMINDERS_KEY, []);
+  if(!Array.isArray(agentReminders)) agentReminders = [];
+  agentReminders = agentReminders.filter(function(r){ return r && r.text && Number.isFinite(r.due); });
+  var deviceReportEl = $("deviceReport");
+  var voiceStatusEl = $("voiceStatus");
+  var routineListEl = $("routineList");
+  var routineLogEl = $("routineLog");
+  var reminderListEl = $("reminderList");
+  var reminderStatusEl = $("reminderStatus");
+  var lastDeviceReport = "";
+  var agentRecognition = null;
+
+  function saveAgentRoutines(){ saveJSON(AGENT_ROUTINES_KEY, agentRoutines); }
+  function saveAgentReminders(){ saveJSON(AGENT_REMINDERS_KEY, agentReminders); }
+  function agentSetVoiceStatus(msg){ if(voiceStatusEl) voiceStatusEl.textContent = msg; }
+  function agentSetReminderStatus(msg){ if(reminderStatusEl) reminderStatusEl.textContent = msg; }
+
+  /* ----- Device self-check ----- */
+  async function runDeviceSelfCheck(){
+    var lines = ["Zovex device self-check \u2014 " + new Date().toLocaleString()];
+    function line(k, v){ lines.push(k + ": " + (v === null || v === undefined || v === "" ? "n/a" : v)); }
+    line("Online", navigator.onLine ? "yes" : "no");
+    try{
+      var conn = navigator.connection;
+      if(conn) line("Network", [conn.effectiveType, conn.downlink ? conn.downlink + " Mbps" : null, conn.saveData ? "save-data" : null].filter(Boolean).join(" \u00B7 "));
+    }catch(e){}
+    line("Screen", window.innerWidth + "\u00D7" + window.innerHeight + " @ " + (window.devicePixelRatio || 1) + "x");
+    try{ if(screen && screen.orientation) line("Orientation", screen.orientation.type); }catch(e){}
+    line("Language", navigator.language || "n/a");
+    try{ line("Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone); }catch(e){}
+    line("Touch points", navigator.maxTouchPoints || 0);
+    line("Platform", navigator.platform || "n/a");
+    line("User agent", String(navigator.userAgent || "n/a").slice(0, 180));
+    try{
+      if(navigator.getBattery){
+        var bat = await navigator.getBattery();
+        line("Battery", Math.round((bat.level || 0) * 100) + "%" + (bat.charging ? " (charging)" : ""));
+      }else line("Battery", "not exposed by this WebView");
+    }catch(e){ line("Battery", "unavailable"); }
+    try{
+      if(navigator.storage && navigator.storage.estimate){
+        var est = await navigator.storage.estimate();
+        if(est && est.quota) line("Storage", (est.usage ? Math.round(est.usage / 1048576) + " MB used \u00B7 " : "") + Math.round(est.quota / 1048576) + " MB quota");
+      }
+    }catch(e){}
+    try{
+      if(performance && performance.memory) line("JS heap", Math.round(performance.memory.usedJSHeapSize / 1048576) + " MB");
+    }catch(e){}
+    line("Speech synthesis", ("speechSynthesis" in window) ? "available" : "not available in this WebView");
+    line("Speech recognition", (window.SpeechRecognition || window.webkitSpeechRecognition) ? "available" : "not available in this WebView");
+    line("Notifications", (typeof Notification !== "undefined") ? Notification.permission : "not available");
+    line("Secure context", window.isSecureContext ? "yes" : "no");
+    lastDeviceReport = lines.join("\n");
+    if(deviceReportEl) deviceReportEl.textContent = lastDeviceReport;
+    showToast("Device report ready");
+    return lastDeviceReport;
+  }
+
+  /* ----- Voice out / in ----- */
+  function lastAssistantText(){
+    for(var i = activeChat.messages.length - 1; i >= 0; i--){
+      if(activeChat.messages[i].role === "assistant" && activeChat.messages[i].content) return activeChat.messages[i].content;
+    }
+    return "";
+  }
+  function cleanSpokenText(t){
+    return String(t || "")
+      .replace(/```zui[\s\S]*?(```|$)/gi, "interactive block")
+      .replace(/```[\s\S]*?(```|$)/g, "code block")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/[#>*_`~]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 1400);
+  }
+  function speakText(text){
+    if(!("speechSynthesis" in window)){
+      agentSetVoiceStatus("Speech synthesis is not available in this WebView build.");
+      showToast("Voice unavailable here");
+      return false;
+    }
+    try{
+      window.speechSynthesis.cancel();
+      var clean = cleanSpokenText(text);
+      if(!clean){ agentSetVoiceStatus("Nothing to speak yet."); return false; }
+      var utter = null;
+      if(typeof SpeechSynthesisUtterance !== "undefined") utter = new SpeechSynthesisUtterance(clean);
+      if(!utter){ agentSetVoiceStatus("Speech utterance unsupported here."); return false; }
+      utter.rate = 0.98; utter.pitch = 0.95;
+      utter.onend = function(){ agentSetVoiceStatus("Finished speaking."); };
+      window.speechSynthesis.speak(utter);
+      agentSetVoiceStatus("Speaking\u2026 tap \u201CStop voice\u201D to interrupt.");
+      return true;
+    }catch(e){
+      agentSetVoiceStatus("Speech failed in this WebView.");
+      return false;
+    }
+  }
+  function stopSpeaking(){
+    try{ if("speechSynthesis" in window) window.speechSynthesis.cancel(); }catch(e){}
+    agentSetVoiceStatus("Voice stopped.");
+  }
+  function startDictation(){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){
+      agentSetVoiceStatus("Speech recognition is not available in this WebView build \u2014 dictate unsupported here.");
+      showToast("Dictation unavailable here");
+      return;
+    }
+    if(agentRecognition){
+      try{ agentRecognition.stop(); }catch(e){}
+      agentRecognition = null;
+      agentSetVoiceStatus("Dictation stopped.");
+      return;
+    }
+    try{
+      var rec = new SR();
+      agentRecognition = rec;
+      rec.lang = navigator.language || "en-US";
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.onresult = function(e){
+        var res = e && e.results && e.results[e.resultIndex];
+        if(!res || !res[0]) return;
+        var txt = String(res[0].transcript || "").trim();
+        if(!txt) return;
+        if(res.isFinal){
+          composer.value = (composer.value ? composer.value.replace(/\s+$/, " ") : "") + txt;
+          resizeComposer();
+          updateSendBtn();
+          agentSetVoiceStatus("Dictated: \u201C" + txt.slice(0, 80) + "\u201D");
+        }else{
+          agentSetVoiceStatus("Listening\u2026");
+        }
+      };
+      rec.onerror = function(e){
+        agentSetVoiceStatus("Dictation error: " + ((e && e.error) || "unknown") + ".");
+        agentRecognition = null;
+      };
+      rec.onend = function(){ agentRecognition = null; };
+      rec.start();
+      agentSetVoiceStatus("Listening\u2026 tap \u201CDictate\u201D again to stop.");
+    }catch(e){
+      agentRecognition = null;
+      agentSetVoiceStatus("Dictation could not start in this WebView.");
+    }
+  }
+
+  /* ----- Quick actions: open / share / export / summarize ----- */
+  function normalizeHttpUrl(raw){
+    var u = String(raw || "").trim();
+    if(!u) return "";
+    if(!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u;
+    try{
+      var parsed = new URL(u);
+      return (parsed.protocol === "http:" || parsed.protocol === "https:") ? parsed.href : "";
+    }catch(e){ return ""; }
+  }
+  function openExternal(raw){
+    var url = normalizeHttpUrl(raw);
+    if(!url){
+      showToast("Enter a valid http(s) website");
+      return false;
+    }
+    var win = null;
+    try{ win = window.open(url, "_blank"); }catch(e){ win = null; }
+    if(win && win.focus){ try{ win.focus(); }catch(e){} }
+    if(!win){
+      try{
+        var a = document.createElement("a");
+        a.href = url; a.target = "_blank"; a.rel = "noopener";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }catch(e){}
+    }
+    return true;
+  }
+  async function shareText(title, text){
+    if(navigator.share){
+      try{ await navigator.share({ title: title, text: text }); return true; }
+      catch(e){ if(e && e.name === "AbortError") return false; }
+    }
+    return copyText(text);
+  }
+  function chatToMarkdown(){
+    var out = "# " + (activeChat.title || "Zovex conversation") + "\n\n";
+    activeChat.messages.forEach(function(m){
+      out += "## " + (m.role === "user" ? "You" : "Zovex") + "\n";
+      var imgs = msgImages(m);
+      if(imgs.length){
+        out += "[" + imgs.length + " attached image(s): " + imgs.map(function(im){ return im.name || "image"; }).join(", ") + "]\n";
+      }
+      out += (m.content || "") + "\n\n";
+    });
+    return out.trim();
+  }
+  function exportChatMarkdown(){
+    var md = chatToMarkdown();
+    try{
+      var blob = new Blob([md], { type: "text/markdown" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "vexia-zovex-chat.md";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ try{ URL.revokeObjectURL(url); }catch(e){} }, 1500);
+      showToast("Chat exported");
+      return true;
+    }catch(e){
+      copyText(md);
+      showToast("Download blocked \u2014 chat copied instead");
+      return false;
+    }
+  }
+  function summarizeThisChat(){
+    if(generating){ showToast("Zovex is busy \u2014 stop it first"); return; }
+    closeSettings();
+    composer.value = "Summarize what we have discussed so far in this chat \u2014 key points, decisions and open threads, in sharp bullet form.";
+    resizeComposer();
+    updateSendBtn();
+    handleSend();
+  }
+  function setThemeMode(mode){
+    var light = String(mode || "").toLowerCase().indexOf("light") >= 0;
+    if(light) document.documentElement.setAttribute("data-theme", "light");
+    else document.documentElement.removeAttribute("data-theme");
+    try{ localStorage.setItem("vexia_zovex_theme", light ? "light" : "dark"); }catch(e){}
+    if(typeof syncThemeBtn === "function") syncThemeBtn();
+    return light ? "Light mode" : "Dark mode";
+  }
+
+  /* ----- Saved routines ----- */
+  function renderAgentRoutines(){
+    if(!routineListEl) return;
+    routineListEl.innerHTML = "";
+    if(!agentRoutines.length){
+      var empty = document.createElement("div");
+      empty.className = "agent-empty";
+      empty.textContent = "No saved routines yet. Write a few steps above and save your first one.";
+      routineListEl.appendChild(empty);
+      return;
+    }
+    agentRoutines.forEach(function(r, idx){
+      var item = document.createElement("div");
+      item.className = "agent-item";
+      var main = document.createElement("div");
+      main.className = "agent-item-main";
+      var title = document.createElement("div");
+      title.className = "agent-item-title";
+      title.textContent = r.name;
+      var meta = document.createElement("div");
+      meta.className = "agent-item-meta";
+      meta.textContent = (r.steps || []).length + " step" + ((r.steps || []).length === 1 ? "" : "s") + " \u00B7 " + (r.steps || []).join("  \u2192  ");
+      main.appendChild(title);
+      main.appendChild(meta);
+      var runBtn = document.createElement("button");
+      runBtn.type = "button";
+      runBtn.className = "btn-secondary agent-runbtn";
+      runBtn.textContent = "Run";
+      runBtn.addEventListener("click", function(){ runAgentRoutine(idx); });
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "memory-del";
+      delBtn.setAttribute("aria-label", "Delete routine: " + r.name);
+      delBtn.innerHTML = "&times;";
+      delBtn.addEventListener("click", function(){
+        agentRoutines.splice(idx, 1);
+        saveAgentRoutines();
+        renderAgentRoutines();
+        showToast("Routine deleted");
+      });
+      item.appendChild(main);
+      item.appendChild(runBtn);
+      item.appendChild(delBtn);
+      routineListEl.appendChild(item);
+    });
+  }
+  function saveAgentRoutineUI(){
+    var nameEl = $("routineName"), stepsEl = $("routineSteps");
+    var name = nameEl ? nameEl.value.trim() : "";
+    var steps = stepsEl ? stepsEl.value.split("\n").map(function(x){ return x.trim(); }).filter(function(x){ return x && x.charAt(0) !== "#"; }) : [];
+    if(!steps.length){ showToast("Add at least one step"); return; }
+    if(!name) name = "Routine " + (agentRoutines.length + 1);
+    agentRoutines.push({ id: String(Date.now()), name: name.slice(0, 60), steps: steps.slice(0, 30) });
+    saveAgentRoutines();
+    renderAgentRoutines();
+    if(nameEl) nameEl.value = "";
+    if(stepsEl) stepsEl.value = "";
+    showToast("Routine saved");
+  }
+  async function runAgentStep(step){
+    var s = String(step || "").trim();
+    if(!s || s.charAt(0) === "#") return "";
+    var m;
+    if((m = s.match(/^open\s+(.+)$/i))) return openExternal(m[1]) ? "Opened " + m[1] : "Could not open " + m[1];
+    if((m = s.match(/^search\s+(.+)$/i))){
+      openExternal("https://www.google.com/search?q=" + encodeURIComponent(m[1]));
+      return "Searched: " + m[1];
+    }
+    if((m = s.match(/^speak\s+(.+)$/i))) return speakText(m[1]) ? "Speaking" : "Speech unavailable";
+    if((m = s.match(/^copy\s+(.+)$/i))){ await copyText(m[1]); return "Copied text"; }
+    if((m = s.match(/^remember\s+(.+)$/i))) return addMemory(m[1]) ? "Memory saved" : "Memory skipped (duplicate/too short)";
+    if((m = s.match(/^ask\s+(.+)$/i))){
+      if(generating) return "Skipped ask \u2014 Zovex is busy";
+      closeSettings();
+      composer.value = m[1];
+      resizeComposer();
+      updateSendBtn();
+      await handleSend();
+      return "Asked Zovex";
+    }
+    if((m = s.match(/^share\s+(.+)$/i))){ await shareText("Zovex", m[1]); return "Shared/copied"; }
+    if(/^export\s+chat$/i.test(s)){ exportChatMarkdown(); return "Chat export triggered"; }
+    if(/^new\s+chat$/i.test(s)){ startNewChat(); return "New chat started"; }
+    if((m = s.match(/^theme\s+(.+)$/i))) return setThemeMode(m[1]);
+    if((m = s.match(/^wait\s+([0-9.]+)\s*s?$/i))){
+      var secs = Math.max(0, Math.min(10, parseFloat(m[1]) || 0));
+      await new Promise(function(res){ setTimeout(res, secs * 1000); });
+      return "Waited " + secs + "s";
+    }
+    return "Unknown step skipped (supported: open/search/speak/copy/remember/ask/share/export chat/new chat/theme/wait)";
+  }
+  async function runAgentRoutine(idx){
+    var r = agentRoutines[idx];
+    if(!r) return;
+    var lines = ["\u25B6 " + r.name];
+    if(routineLogEl) routineLogEl.textContent = lines.join("\n");
+    for(var i = 0; i < r.steps.length; i++){
+      var step = r.steps[i];
+      try{
+        var result = await runAgentStep(step);
+        lines.push("\u2022 " + step + " \u2192 " + result);
+      }catch(e){
+        lines.push("\u2022 " + step + " \u2192 failed");
+      }
+      if(routineLogEl) routineLogEl.textContent = lines.join("\n");
+    }
+    showToast("Routine finished");
+  }
+
+  /* ----- Reminders ----- */
+  function fmtDue(ts){
+    var d = new Date(ts);
+    return d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+  function renderReminders(){
+    if(!reminderListEl) return;
+    reminderListEl.innerHTML = "";
+    if(!agentReminders.length){
+      var empty = document.createElement("div");
+      empty.className = "agent-empty";
+      empty.textContent = "No reminders set.";
+      reminderListEl.appendChild(empty);
+      return;
+    }
+    agentReminders.slice().sort(function(a, b){ return a.due - b.due; }).forEach(function(r){
+      var item = document.createElement("div");
+      item.className = "agent-item";
+      var main = document.createElement("div");
+      main.className = "agent-item-main";
+      var title = document.createElement("div");
+      title.className = "agent-item-title";
+      title.textContent = r.text;
+      var meta = document.createElement("div");
+      meta.className = "agent-item-meta";
+      meta.textContent = "Due " + fmtDue(r.due);
+      main.appendChild(title);
+      main.appendChild(meta);
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "memory-del";
+      delBtn.setAttribute("aria-label", "Cancel reminder: " + r.text);
+      delBtn.innerHTML = "&times;";
+      delBtn.addEventListener("click", function(){
+        agentReminders = agentReminders.filter(function(x){ return x.id !== r.id; });
+        saveAgentReminders();
+        renderReminders();
+        agentSetReminderStatus("Reminder cancelled.");
+        showToast("Reminder cancelled");
+      });
+      item.appendChild(main);
+      item.appendChild(delBtn);
+      reminderListEl.appendChild(item);
+    });
+  }
+  function fireReminderNotification(text){
+    try{
+      if(typeof Notification !== "undefined" && Notification.permission === "granted"){
+        new Notification("Zovex reminder", { body: text });
+      }
+    }catch(e){}
+  }
+  function checkReminders(onLaunch){
+    var now = Date.now();
+    var due = agentReminders.filter(function(r){ return r.due <= now; });
+    if(!due.length) return;
+    agentReminders = agentReminders.filter(function(r){ return r.due > now; });
+    saveAgentReminders();
+    due.forEach(function(r){
+      showToast("Reminder: " + r.text);
+      fireReminderNotification(r.text);
+    });
+    agentSetReminderStatus(due.length + (due.length === 1 ? " reminder" : " reminders") + " fired" + (onLaunch ? " (missed while away)" : "") + ".");
+    renderReminders();
+  }
+  function addReminderUI(){
+    var textEl = $("reminderText"), minsEl = $("reminderMins");
+    var text = textEl ? textEl.value.trim() : "";
+    var mins = minsEl ? parseInt(minsEl.value, 10) : NaN;
+    if(!text){ showToast("Write what to remind you about"); return; }
+    if(!Number.isFinite(mins) || mins < 1){ showToast("Minutes must be at least 1"); return; }
+    mins = Math.min(mins, 10080);
+    var rem = { id: String(Date.now()) + "-" + Math.random().toString(36).slice(2, 7), text: text.slice(0, 160), due: Date.now() + mins * 60000 };
+    agentReminders.push(rem);
+    saveAgentReminders();
+    renderReminders();
+    if(textEl) textEl.value = "";
+    agentSetReminderStatus("Reminder set for " + fmtDue(rem.due) + ".");
+    showToast("Reminder set");
+  }
+
+  /* ----- Mini-app templates (ZUI) ----- */
+  var AGENT_MINIAPPS = {
+    water: {
+      title: "Water tracker",
+      body: "Title(\"Water tracker\")\nSlider($glasses, 0, 12, 3, \"Glasses today: $glasses\")\nProgress($glasses, max=8)\nText(\"**$glasses** glasses logged. Small sips, steady state.\")\nCelebration()"
+    },
+    focus: {
+      title: "Focus timer",
+      body: "Title(\"Focus session\")\nText(\"Twenty-five minutes. One thing. Everything else waits.\")\nTimer(1500, \"Focus\")\nButton(\"Done \u2014 log it\", \"I finished a 25-minute focus session. Help me log it.\")"
+    },
+    budget: {
+      title: "Budget split",
+      body: "Title(\"Budget split\")\nSlider($total, 10, 500, 200, \"Total: $total\")\nChart(\"bar\", labels=[\"Fun\", \"Food\", \"Gear\"], values=[$total/2, $total/3, $total/6])\nText(\"**$total** credits, split live.\")\nCelebration()"
+    }
+  };
+  function insertMiniApp(kind){
+    var app = AGENT_MINIAPPS[kind];
+    if(!app) return;
+    activeChat.messages.push({
+      role: "assistant",
+      content: "Here is your **" + app.title + "** mini-app \u2014 it lives right here in the chat:\n\n```zui\n" + app.body + "\n```",
+      ts: Date.now()
+    });
+    persistActive();
+    closeSettings();
+    renderMessages();
+    renderChatList(chatSearch.value);
+    scrollFeed();
+    showToast(app.title + " ready");
+  }
+
+  /* ----- Bind Experimental UI ----- */
+  var deviceCheckBtn = $("deviceCheckBtn"), copyDeviceBtn = $("copyDeviceBtn");
+  if(deviceCheckBtn) deviceCheckBtn.addEventListener("click", function(){ runDeviceSelfCheck(); });
+  if(copyDeviceBtn) copyDeviceBtn.addEventListener("click", function(){
+    if(!lastDeviceReport){ showToast("Run the self-check first"); return; }
+    copyText(lastDeviceReport);
+  });
+  var speakLastBtn = $("speakLastBtn"), stopSpeakBtn = $("stopSpeakBtn"), voiceInputBtn = $("voiceInputBtn");
+  if(speakLastBtn) speakLastBtn.addEventListener("click", function(){
+    var txt = lastAssistantText();
+    if(!txt){ agentSetVoiceStatus("No assistant reply yet to read."); showToast("No reply yet"); return; }
+    speakText(txt);
+  });
+  if(stopSpeakBtn) stopSpeakBtn.addEventListener("click", stopSpeaking);
+  if(voiceInputBtn) voiceInputBtn.addEventListener("click", startDictation);
+  document.querySelectorAll("[data-agent-open]").forEach(function(btn){
+    btn.addEventListener("click", function(){ openExternal(btn.getAttribute("data-agent-open")); });
+  });
+  var agentOpenBtn = $("agentOpenBtn"), agentUrlInput = $("agentUrlInput");
+  if(agentOpenBtn) agentOpenBtn.addEventListener("click", function(){
+    if(openExternal(agentUrlInput ? agentUrlInput.value : "")) showToast("Opening\u2026");
+  });
+  if(agentUrlInput) agentUrlInput.addEventListener("keydown", function(e){
+    if(e.key === "Enter"){ e.preventDefault(); if(agentOpenBtn) agentOpenBtn.click(); }
+  });
+  var summarizeChatBtn = $("summarizeChatBtn"), shareLastBtn = $("shareLastBtn"), exportChatBtn = $("exportChatBtn");
+  if(summarizeChatBtn) summarizeChatBtn.addEventListener("click", summarizeThisChat);
+  if(shareLastBtn) shareLastBtn.addEventListener("click", function(){
+    var txt = lastAssistantText();
+    if(!txt){ showToast("No reply yet to share"); return; }
+    shareText("Zovex", txt);
+  });
+  if(exportChatBtn) exportChatBtn.addEventListener("click", function(){ exportChatMarkdown(); });
+  var saveRoutineBtn = $("saveRoutineBtn");
+  if(saveRoutineBtn) saveRoutineBtn.addEventListener("click", saveAgentRoutineUI);
+  var addReminderBtn = $("addReminderBtn"), notifBtn = $("notifBtn");
+  if(addReminderBtn) addReminderBtn.addEventListener("click", addReminderUI);
+  if(notifBtn) notifBtn.addEventListener("click", function(){
+    if(typeof Notification === "undefined"){ agentSetReminderStatus("System notifications are not available in this WebView."); return; }
+    try{
+      var p = Notification.requestPermission();
+      if(p && p.then) p.then(function(res){ agentSetReminderStatus("Notification permission: " + res + "."); });
+      else agentSetReminderStatus("Notification permission: " + Notification.permission + ".");
+    }catch(e){ agentSetReminderStatus("Could not request notification permission here."); }
+  });
+  document.querySelectorAll("[data-miniapp]").forEach(function(btn){
+    btn.addEventListener("click", function(){ insertMiniApp(btn.getAttribute("data-miniapp")); });
+  });
+  renderAgentRoutines();
+  renderReminders();
+  checkReminders(true);
+  setInterval(function(){ checkReminders(false); }, 15000);
+
   /* ================= System prompt ================= */
   function buildSystemPrompt(){
     var memText = memories.length
@@ -2460,6 +3112,7 @@
       "LIVING MEMORY VAULT (persistent facts you must always remember and use naturally):",
       memText,
       "VISION: User messages may include attached images. When images are present, inspect what is actually visible and answer about the image itself (objects, text, layout, condition). If the image is unclear, cropped or ambiguous, say what you can and cannot make out instead of inventing details.",
+      "EXPERIMENTAL AGENT: Zovex Settings \u2192 Experimental contains on-device tools (device self-check, voice read/dictate, web launchers, saved routines, reminders, mini-apps). Zovex cannot yet control other Android apps \u2014 never claim you tapped, typed in, or opened another app unless a tool result in this conversation explicitly says so.",
       "INTERACTIVE UI (optional): When an answer works better as a tool the user can touch \u2014 a plan, budget split, comparison, quiz, countdown or chart \u2014 you may end your reply with ONE fenced block tagged zui: one component per line, nesting by 2-space indent. Components: Title(\"..\"), Text(\"..\"), Caption(\"..\"), Badge(\"..\"), Divider(), Spacer(), Row(), Col(), Card(), List() containing Text(\".\") items, Quote(\"..\"), Button(\"label\", \"prompt sent on tap\"), Copy(\"text\"), Slider($var, min, max, default, \"Label\"), SegmentedControl($var, [\"A\",\"B\"]), Input($var, \"placeholder\"), Progress($var), Timer(seconds, \"label\"), Flashcard(\"front\", \"back\"), Celebration(), Image(\"https://..\", \"caption\"), Table(headers=[\"..\"], rows=[[\"..\"]]), Chart(\"bar|line|pie|donut\", labels=[\"..\"], values=[..]). Inputs bind live $variables: reference them in strings as $var and in chart values as $var or $var/2. Keep the block under 25 lines. Otherwise answer in plain markdown as usual. Example:\n```zui\nTitle(\"Budget split\")\nSlider($total, 10, 500, 200, \"Total $total\")\nChart(\"bar\", labels=[\"Fun\", \"Food\", \"Gear\"], values=[$total/2, $total/3, $total/6])\nCelebration()\n```"
     ].join("\n\n");
   }
@@ -2525,7 +3178,7 @@
       return "Locked into the **Living Memory Vault**. It will be injected into every reply from now on, so I will not forget it." + (name ? "\n\nAnd yes, " + name + " — I have it." : "");
     }
     if(/(what can you do|help|capabilit)/.test(t)){
-      return "Plenty. I can:\n\n- **Remember** — say \u201Cremember\u2026\u201D, \u201Cmy name is\u2026\u201D or \u201CI'm building\u2026\u201D and it enters my Living Memory Vault permanently\n- **Reason & write** — strategy, code, drafting, planning, sharp answers in a sovereign voice\n- **Vision** — tap **+ \u2192 Add image** (or Take photo / paste an image), add a question, and I can inspect what is visible\n- **Recall my lore** — ask about my origin, Vexia Dash, or the coming **v2.0 \u2014 Kagura**\n\nGive me a mission, " + (name ? name : "creator") + ".";
+      return "Plenty. I can:\n\n- **Remember** — say \u201Cremember\u2026\u201D, \u201Cmy name is\u2026\u201D or \u201CI'm building\u2026\u201D and it enters my Living Memory Vault permanently\n- **Reason & write** — strategy, code, drafting, planning, sharp answers in a sovereign voice\n- **Vision** — tap **+ \u2192 Add image** (or Take photo / paste an image), add a question, and I can inspect what is visible\n- **Experimental agent** — Settings \u2192 Experimental: device self-check, voice read/dictate, web launchers, saved multi-step routines, reminders and mini-apps\n- **Recall my lore** — ask about my origin, Vexia Dash, or the coming **v2.0 \u2014 Kagura**\n\nGive me a mission, " + (name ? name : "creator") + ".";
     }
     if(/thank/.test(t)){
       return "Always. That is what a sovereign companion is for — ask, and it is handled.";
