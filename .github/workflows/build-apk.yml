@@ -51,13 +51,14 @@ jobs:
 
           # Fail fast with a clear message instead of letting Gradle die inside
           # the ASN.1 parser ("Tag number over 30") on an empty/garbled store.
+          # Only the keystore and its store password are truly required: the
+          # alias is read out of the keystore itself below, and an unset key
+          # password falls back to the store password (keytool's default).
           missing=""
           if [ -z "${VEXIA_KEYSTORE_BASE64:-}" ]; then missing="$missing VEXIA_KEYSTORE_BASE64"; fi
           if [ -z "${VEXIA_KEYSTORE_PASS:-}" ]; then missing="$missing VEXIA_KEYSTORE_PASS"; fi
-          if [ -z "${VEXIA_KEY_ALIAS:-}" ]; then missing="$missing VEXIA_KEY_ALIAS"; fi
-          if [ -z "${VEXIA_KEY_PASS:-}" ]; then missing="$missing VEXIA_KEY_PASS"; fi
           if [ -n "$missing" ]; then
-            echo "::error::Missing required Actions secret(s):$missing. Set all four signing secrets (base64 of the binary keystore, store password, alias, key password)."
+            echo "::error::Missing required Actions secret(s):$missing. Set VEXIA_KEYSTORE_BASE64 (base64 of the binary keystore) and VEXIA_KEYSTORE_PASS (its store password) in Settings > Secrets and variables > Actions."
             exit 1
           fi
 
@@ -124,9 +125,14 @@ jobs:
                 exit 1
               fi
             fi
+            echo "VEXIA_EFFECTIVE_ALIAS=$VEXIA_KEY_ALIAS" >> "$GITHUB_ENV"
           elif ! keytool -list -keystore android/app/release.keystore -storetype "$store_type" -storepass "$VEXIA_KEYSTORE_PASS" -alias "$VEXIA_KEY_ALIAS" >/dev/null 2>/tmp/vexia-keytool.err; then
             echo "::error::Alias '$VEXIA_KEY_ALIAS' not found in keystore: $(tr '\n' ' ' < /tmp/vexia-keytool.err | head -c 300)"
             exit 1
+          fi
+          if [ -z "${VEXIA_KEY_PASS:-}" ]; then
+            echo "::warning::VEXIA_KEY_PASS not set; using the store password as the key password (the keytool/Android Studio default)."
+            echo "VEXIA_EFFECTIVE_KEY_PASS=$VEXIA_KEYSTORE_PASS" >> "$GITHUB_ENV"
           fi
           echo "Keystore verified: type=$store_type, alias=$VEXIA_KEY_ALIAS"
 
@@ -143,7 +149,7 @@ jobs:
             -Pandroid.injected.signing.store.type=${VEXIA_STORE_TYPE} \
             -Pandroid.injected.signing.store.password="$VEXIA_KEYSTORE_PASS" \
             -Pandroid.injected.signing.key.alias="${VEXIA_EFFECTIVE_ALIAS:-$VEXIA_KEY_ALIAS}" \
-            -Pandroid.injected.signing.key.password="$VEXIA_KEY_PASS"
+            -Pandroid.injected.signing.key.password="${VEXIA_EFFECTIVE_KEY_PASS:-$VEXIA_KEY_PASS}"
 
       - name: Rename Signed APK
         run: |
