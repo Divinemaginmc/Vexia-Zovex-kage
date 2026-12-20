@@ -1385,7 +1385,7 @@
 
           <div class="card">
             <h3>Voice in / out <span class="tag">Built*</span></h3>
-            <p>Read replies aloud or dictate into the composer. <strong>Phone voice</strong> (in the APK) uses the Android voices already installed on your phone — Google, Samsung, eSpeak/RHVoice — fully offline. <strong>Browser voice</strong> is the preview fallback. Sentences queue one by one so long replies never cut out, and the orb pulses while Zovex speaks.</p>
+            <p>Read replies aloud or dictate into the composer. <strong>Phone voice</strong> (in the APK) uses the Android voices already installed on your phone — Google, Samsung, eSpeak/RHVoice — fully offline. <strong>Browser voice</strong> is the preview fallback, and <strong>Natural voice</strong> streams ElevenLabs-grade speech online when you want studio realism. Sentences queue one by one so long replies never cut out, and the orb pulses while Zovex speaks.</p>
             <div class="agent-actions">
               <button class="btn-secondary" id="speakLastBtn" type="button">Read last reply</button>
               <button class="btn-secondary" id="stopSpeakBtn" type="button">Stop voice</button>
@@ -1396,6 +1396,7 @@
               <option value="auto">Auto — best available (phone voice in APK, browser voice in previews)</option>
               <option value="native">Phone voice — Android voices, offline (APK)</option>
               <option value="browser">Browser voice — Web Speech fallback (previews)</option>
+              <option value="online">Natural voice — online (ElevenLabs-quality)</option>
             </select>
             <label class="voice-setting-label" for="nativeVoiceSelect">Phone voice</label>
             <select class="agent-input" id="nativeVoiceSelect" aria-label="Phone voice" disabled>
@@ -1406,6 +1407,31 @@
             <label class="voice-setting-label" for="voicePitchRange">Pitch — <span id="voicePitchValue">1.00&times;</span></label>
             <input class="voice-range" id="voicePitchRange" type="range" min="0.6" max="1.4" step="0.05" value="1" aria-label="Speech pitch">
             <label class="voice-check"><input id="bargeInToggle" type="checkbox" checked> Talk to interrupt — dictation barge-in stops speech instantly</label>
+            <div id="onlineVoiceFields" style="display:none">
+              <label class="voice-setting-label" for="onlineProviderSelect">Natural voice provider</label>
+              <select class="agent-input" id="onlineProviderSelect" aria-label="Natural voice provider">
+                <option value="pollinations">Pollinations — free (30+ ElevenLabs voices)</option>
+                <option value="elevenlabs">ElevenLabs — your own key (free tier 10k chars/month)</option>
+              </select>
+              <div id="pollinationsVoiceField">
+                <label class="voice-setting-label" for="onlineVoiceSelect">Voice</label>
+                <select class="agent-input" id="onlineVoiceSelect" aria-label="Natural voice">
+                  <option value="nova">Nova — warm and bright</option>
+                  <option value="shimmer">Shimmer — soft and friendly</option>
+                  <option value="onyx">Onyx — deep and calm</option>
+                  <option value="echo">Echo — clear and steady</option>
+                  <option value="alloy">Alloy — neutral and smooth</option>
+                  <option value="fable">Fable — expressive storyteller</option>
+                </select>
+              </div>
+              <div id="elevenVoiceField" style="display:none">
+                <label class="voice-setting-label" for="elevenVoiceIdInput">ElevenLabs voice ID</label>
+                <input class="agent-input" id="elevenVoiceIdInput" type="text" placeholder="e.g. EXAVITQu4vr4xnSDxMaL" aria-label="ElevenLabs voice ID" autocomplete="off">
+              </div>
+              <label class="voice-setting-label" for="voiceOnlineKeyInput">Provider key (stored only on this phone)</label>
+              <input class="agent-input" id="voiceOnlineKeyInput" type="password" placeholder="Pollinations pk_ key (optional) — or your ElevenLabs API key" aria-label="Natural voice provider key" autocomplete="off">
+              <p style="margin-top:8px">Natural voice sends the spoken text to the provider over the internet — that&rsquo;s the trade for studio realism. Speed/pitch sliders apply to phone &amp; browser voices.</p>
+            </div>
             <div class="agent-actions" style="margin-top:10px">
               <button class="btn-secondary" id="openTtsSettingsBtn" type="button">Phone voice settings</button>
             </div>
@@ -3410,11 +3436,15 @@
   /* ----- VoiceEngine: chunked queue over native bridge / browser voice ----- */
   var VOICE_SETTINGS_KEY = "vexia_zovex_voice_settings";
   var voiceSettings = loadJSON(VOICE_SETTINGS_KEY, null) || {};
-  if(["auto","native","browser"].indexOf(voiceSettings.mode) < 0) voiceSettings.mode = "auto";
+  if(["auto","native","browser","online"].indexOf(voiceSettings.mode) < 0) voiceSettings.mode = "auto";
   voiceSettings.rate = Math.min(1.4, Math.max(0.6, Number(voiceSettings.rate) || 1));
   voiceSettings.pitch = Math.min(1.4, Math.max(0.6, Number(voiceSettings.pitch) || 1));
   if(typeof voiceSettings.nativeVoice !== "string") voiceSettings.nativeVoice = "";
   voiceSettings.bargeIn = voiceSettings.bargeIn !== false;
+  if(["pollinations","elevenlabs"].indexOf(voiceSettings.onlineProvider) < 0) voiceSettings.onlineProvider = "pollinations";
+  if(["alloy","echo","fable","onyx","nova","shimmer"].indexOf(voiceSettings.onlineVoice) < 0) voiceSettings.onlineVoice = "nova";
+  if(typeof voiceSettings.onlineKey !== "string") voiceSettings.onlineKey = "";
+  if(typeof voiceSettings.elevenVoiceId !== "string") voiceSettings.elevenVoiceId = "";
   function saveVoiceSettings(){ saveJSON(VOICE_SETTINGS_KEY, voiceSettings); }
   function zovexBridge(){
     try{
@@ -3496,6 +3526,7 @@
     return Promise.resolve(bridge.speak(opts));
   }
   function resolveVoiceEngineKind(){
+    if(voiceSettings.mode === "online") return "online";
     var bridge = zovexBridge();
     if(voiceSettings.mode === "native"){
       if(bridge) return "native";
@@ -3504,6 +3535,42 @@
     }
     if(voiceSettings.mode === "browser") return "browser";
     return bridge ? "native" : "browser";
+  }
+  function playAudioBlob(blob){
+    return new Promise(function(resolve, reject){
+      try{
+        var url = URL.createObjectURL(blob);
+        var audio = new Audio(url);
+        voiceEngine.audio = audio;
+        var settled = false;
+        function done(fn, val){ if(!settled){ settled = true; try{ URL.revokeObjectURL(url); }catch(e){} fn(val); } }
+        audio.onended = function(){ done(resolve); };
+        audio.onerror = function(){ done(reject, new Error("audio playback failed")); };
+        var played = audio.play();
+        if(played && typeof played.catch === "function"){
+          played.catch(function(e){ done(reject, e && e.message ? e : new Error("audio playback was blocked")); });
+        }
+      }catch(e){ reject(e); }
+    });
+  }
+  async function speakChunkOnline(text){
+    if(voiceSettings.onlineProvider === "elevenlabs"){
+      var voiceId = String(voiceSettings.elevenVoiceId || "").trim();
+      if(!voiceId) throw new Error("set your ElevenLabs voice ID in the voice card");
+      if(!voiceSettings.onlineKey) throw new Error("paste your ElevenLabs API key in the voice card");
+      var resEl = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voiceId), {
+        method: "POST",
+        headers: { "xi-api-key": voiceSettings.onlineKey, "Content-Type": "application/json", "Accept": "audio/mpeg" },
+        body: JSON.stringify({ text: text, model_id: "eleven_turbo_v2_5", voice_settings: { stability: 0.5, similarity_boost: 0.75 } })
+      });
+      if(!resEl.ok) throw new Error("ElevenLabs returned " + resEl.status);
+      return playAudioBlob(await resEl.blob());
+    }
+    var url = "https://gen.pollinations.ai/audio/" + encodeURIComponent(text) + "?voice=" + encodeURIComponent(voiceSettings.onlineVoice);
+    if(voiceSettings.onlineKey) url += "&key=" + encodeURIComponent(voiceSettings.onlineKey);
+    var res = await fetch(url);
+    if(!res.ok) throw new Error("Pollinations voice returned " + res.status);
+    return playAudioBlob(await res.blob());
   }
   async function voiceSpeak(text){
     var clean = cleanSpokenText(text);
@@ -3517,21 +3584,40 @@
       showToast("Voice unavailable here");
       return false;
     }
-    var chunks = chunkSpeakText(clean, 200);
+    var chunks = chunkSpeakText(clean, kind === "online" ? 220 : 200);
     voiceEngine.speaking = true;
     setVoiceOrbSpeaking(true);
-    agentSetVoiceStatus("Speaking with " + (kind === "native" ? "phone voice" : "browser voice") + "\u2026 tap \u201CStop voice\u201D to interrupt.");
+    function kindLabel(k){ return k === "native" ? "phone voice" : k === "online" ? "natural voice (online)" : "browser voice"; }
+    agentSetVoiceStatus("Speaking with " + kindLabel(kind) + "\u2026 tap \u201CStop voice\u201D to interrupt.");
     var completed = true;
-    try{
-      for(var i = 0; i < chunks.length; i++){
-        if(myToken !== voiceEngine.token){ completed = false; break; }
+    for(var i = 0; i < chunks.length; i++){
+      if(myToken !== voiceEngine.token){ completed = false; break; }
+      try{
         if(kind === "native") await speakChunkNative(chunks[i]);
+        else if(kind === "online") await speakChunkOnline(chunks[i]);
         else await speakChunkWeb(chunks[i]);
-      }
-    }catch(e){
-      completed = false;
-      if(myToken === voiceEngine.token){
+      }catch(e){
+        completed = false;
+        if(myToken !== voiceEngine.token) break;
+        if(kind === "online"){
+          var fb = null;
+          try{ fb = zovexBridge() ? "native" : "browser"; if(fb === "browser" && !("speechSynthesis" in window)) fb = null; }catch(err2){ fb = null; }
+          if(fb){
+            agentSetVoiceStatus("Natural voice unreachable (" + (e && e.message ? e.message : e) + ") \u2014 switching to " + kindLabel(fb) + " so you still hear it.");
+            kind = fb;
+            try{
+              if(kind === "native") await speakChunkNative(chunks[i]);
+              else await speakChunkWeb(chunks[i]);
+              completed = true;
+              continue;
+            }catch(e2){
+              agentSetVoiceStatus("Voice issue: " + (e2 && e2.message ? e2.message : e2) + " \u2014 try another voice mode.");
+              break;
+            }
+          }
+        }
         agentSetVoiceStatus("Voice issue: " + (e && e.message ? e.message : e) + " \u2014 try another voice mode.");
+        break;
       }
     }
     if(myToken === voiceEngine.token){
@@ -3542,7 +3628,7 @@
     return true;
   }
   function speakText(text){
-    if(!zovexBridge() && !("speechSynthesis" in window)){
+    if(voiceSettings.mode !== "online" && !zovexBridge() && !("speechSynthesis" in window)){
       agentSetVoiceStatus("No voice engine in this build \u2014 install the APK for phone voices, or open in Chrome for browser voice.");
       showToast("Voice unavailable here");
       return false;
@@ -3555,6 +3641,9 @@
     voiceEngine.speaking = false;
     setVoiceOrbSpeaking(false);
     try{ if("speechSynthesis" in window) window.speechSynthesis.cancel(); }catch(e){}
+    try{
+      if(voiceEngine.audio){ voiceEngine.audio.pause(); voiceEngine.audio = null; }
+    }catch(e){}
     try{
       var bridge = zovexBridge();
       if(bridge && typeof bridge.stopSpeaking === "function") Promise.resolve(bridge.stopSpeaking()).catch(function(){});
@@ -4050,6 +4139,16 @@
   var voiceModeSelect = $("voiceModeSelect"), voiceRateRange = $("voiceRateRange"), voicePitchRange = $("voicePitchRange");
   var voiceRateValue = $("voiceRateValue"), voicePitchValue = $("voicePitchValue");
   var nativeVoiceSelect = $("nativeVoiceSelect"), bargeInToggle = $("bargeInToggle"), openTtsSettingsBtn = $("openTtsSettingsBtn");
+  var onlineVoiceFields = $("onlineVoiceFields"), onlineProviderSelect = $("onlineProviderSelect");
+  var onlineVoiceSelect = $("onlineVoiceSelect"), voiceOnlineKeyInput = $("voiceOnlineKeyInput");
+  var elevenVoiceIdInput = $("elevenVoiceIdInput"), elevenVoiceField = $("elevenVoiceField"), pollinationsVoiceField = $("pollinationsVoiceField");
+  function toggleOnlineFields(){
+    var showOnline = voiceSettings.mode === "online";
+    if(onlineVoiceFields) onlineVoiceFields.style.display = showOnline ? "" : "none";
+    var isEleven = voiceSettings.onlineProvider === "elevenlabs";
+    if(elevenVoiceField) elevenVoiceField.style.display = isEleven ? "" : "none";
+    if(pollinationsVoiceField) pollinationsVoiceField.style.display = isEleven ? "none" : "";
+  }
   function syncVoiceControls(){
     if(voiceModeSelect) voiceModeSelect.value = voiceSettings.mode;
     if(voiceRateRange) voiceRateRange.value = String(voiceSettings.rate);
@@ -4057,14 +4156,21 @@
     if(voiceRateValue) voiceRateValue.textContent = Number(voiceSettings.rate).toFixed(2) + "\u00D7";
     if(voicePitchValue) voicePitchValue.textContent = Number(voiceSettings.pitch).toFixed(2) + "\u00D7";
     if(bargeInToggle) bargeInToggle.checked = !!voiceSettings.bargeIn;
+    if(onlineProviderSelect) onlineProviderSelect.value = voiceSettings.onlineProvider;
+    if(onlineVoiceSelect) onlineVoiceSelect.value = voiceSettings.onlineVoice;
+    if(voiceOnlineKeyInput) voiceOnlineKeyInput.value = voiceSettings.onlineKey || "";
+    if(elevenVoiceIdInput) elevenVoiceIdInput.value = voiceSettings.elevenVoiceId || "";
+    toggleOnlineFields();
   }
   if(voiceModeSelect) voiceModeSelect.addEventListener("change", function(){
     voiceSettings.mode = voiceModeSelect.value;
     saveVoiceSettings();
     refreshNativeVoices();
     var bridgeNow = zovexBridge();
+    toggleOnlineFields();
     var label = voiceSettings.mode === "native" ? (bridgeNow ? "phone voice (offline)" : "phone voice — APK only, browser voice will substitute in previews")
       : voiceSettings.mode === "browser" ? "browser voice"
+      : voiceSettings.mode === "online" ? "natural voice (online: " + (voiceSettings.onlineProvider === "elevenlabs" ? "ElevenLabs" : "Pollinations") + ")"
       : (bridgeNow ? "auto: phone voice" : "auto: browser voice (no APK bridge here)");
     agentSetVoiceStatus("Voice engine: " + label + ".");
   });
@@ -4098,6 +4204,24 @@
     }else{
       agentSetVoiceStatus("In the APK this opens Android text-to-speech settings. In a browser: pick your OS voice in system settings.");
     }
+  });
+  if(onlineProviderSelect) onlineProviderSelect.addEventListener("change", function(){
+    voiceSettings.onlineProvider = onlineProviderSelect.value;
+    saveVoiceSettings();
+    toggleOnlineFields();
+    agentSetVoiceStatus("Natural voice provider: " + (voiceSettings.onlineProvider === "elevenlabs" ? "ElevenLabs (paste your API key + voice ID below)" : "Pollinations (free pk_ key optional)") + ".");
+  });
+  if(onlineVoiceSelect) onlineVoiceSelect.addEventListener("change", function(){
+    voiceSettings.onlineVoice = onlineVoiceSelect.value;
+    saveVoiceSettings();
+  });
+  if(voiceOnlineKeyInput) voiceOnlineKeyInput.addEventListener("input", function(){
+    voiceSettings.onlineKey = voiceOnlineKeyInput.value.trim();
+    saveVoiceSettings();
+  });
+  if(elevenVoiceIdInput) elevenVoiceIdInput.addEventListener("input", function(){
+    voiceSettings.elevenVoiceId = elevenVoiceIdInput.value.trim();
+    saveVoiceSettings();
   });
   syncVoiceControls();
   refreshNativeVoices();
