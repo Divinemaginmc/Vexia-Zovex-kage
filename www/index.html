@@ -566,6 +566,11 @@
     padding:13px 14px;font-size:12.5px;line-height:1.65;color:#D4D4D8;
     white-space:pre-wrap;word-break:break-word;max-height:300px;overflow:auto;
   }
+  #sketchCanvas{display:block;width:100%;height:auto;aspect-ratio:900/520;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.03);touch-action:none;cursor:crosshair}
+  .sketch-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+  .sketch-swatch{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.18);padding:0;cursor:pointer}
+  .sketch-swatch.active{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+  .sketch-tool-active{outline:1px solid var(--cyan);color:var(--cyan)}
   .agent-status{font-size:12.5px;color:var(--cyan);min-height:16px;margin-top:10px;line-height:1.5}
   .agent-input,.agent-textarea{
     width:100%;background:#0D0D10;border:1px solid var(--line);border-radius:13px;color:var(--text);
@@ -1439,6 +1444,34 @@
           </div>
 
           <div class="card">
+          <div class="card">
+            <h3>Sketch canvas <span class="tag">New</span></h3>
+            <p>Your private drawing canvas — just for you. For now Zovex and the AI <strong>cannot see or use</strong> these drawings, and nothing leaves this phone unless you save or share the PNG yourself. Your sketch autosaves on-device so it&rsquo;s here when you come back. Pure HTML canvas: works in the APK, in browsers, and in a OneCompiler HTML preview.</p>
+            <canvas id="sketchCanvas" width="900" height="520" aria-label="Drawing canvas" role="img"></canvas>
+            <div class="sketch-toolbar" role="group" aria-label="Canvas colours">
+              <button class="sketch-swatch active" type="button" data-sketch-color="#22d3ee" style="background:#22d3ee" aria-label="Cyan"></button>
+              <button class="sketch-swatch" type="button" data-sketch-color="#ffffff" style="background:#ffffff" aria-label="White"></button>
+              <button class="sketch-swatch" type="button" data-sketch-color="#a78bfa" style="background:#a78bfa" aria-label="Violet"></button>
+              <button class="sketch-swatch" type="button" data-sketch-color="#f472b6" style="background:#f472b6" aria-label="Pink"></button>
+              <button class="sketch-swatch" type="button" data-sketch-color="#facc15" style="background:#facc15" aria-label="Yellow"></button>
+              <button class="sketch-swatch" type="button" data-sketch-color="#4ade80" style="background:#4ade80" aria-label="Green"></button>
+              <input type="color" id="sketchColorInput" value="#22d3ee" aria-label="Custom colour" style="width:38px;height:32px;border:none;background:none;padding:0;cursor:pointer">
+            </div>
+            <label class="voice-setting-label" for="sketchSizeRange">Brush size — <span id="sketchSizeValue">5px</span></label>
+            <input class="voice-range" id="sketchSizeRange" type="range" min="2" max="28" step="1" value="5" aria-label="Brush size">
+            <div class="agent-actions" style="margin-top:10px">
+              <button class="btn-secondary sketch-tool-active" id="sketchPenBtn" type="button">Pen</button>
+              <button class="btn-secondary" id="sketchEraserBtn" type="button">Eraser</button>
+              <button class="btn-secondary" id="sketchUndoBtn" type="button">Undo</button>
+              <button class="btn-secondary" id="sketchClearBtn" type="button">Clear</button>
+            </div>
+            <div class="agent-actions" style="margin-top:10px">
+              <button class="btn-primary" id="sketchSaveBtn" type="button" style="min-height:42px;border-radius:999px;padding:0 20px">Save PNG</button>
+              <button class="btn-secondary" id="sketchShareBtn" type="button">Share sketch</button>
+            </div>
+            <div class="agent-status" id="sketchStatus" role="status">Canvas ready — draw with finger or mouse.</div>
+          </div>
+
             <h3>Quick agent actions <span class="tag">Built</span></h3>
             <p>Launch the web without leaving Zovex, summarize this chat, share the last reply, or export the whole conversation as a Markdown file.</p>
             <div class="agent-actions">
@@ -3327,6 +3360,222 @@
       showToast("Zovex dreamed overnight: +" + autoDreamResult.lessons + " lesson(s), +" + autoDreamResult.skills + " skill(s)");
     }, 6000);
   }
+
+  /* ================= Sketch canvas (user-only, AI cannot see it yet) ================= */
+  var SKETCH_KEY = "vexia_zovex_sketch";
+  var sketchCanvasEl = $("sketchCanvas");
+  var sketchCtx = null;
+  var sketchDrawing = false;
+  var sketchLast = null;
+  var sketchTool = "pen";
+  var sketchColor = "#22d3ee";
+  var sketchSizePx = 5;
+  var sketchUndoStack = [];
+  var sketchSupported = false;
+  function sketchSetStatus(msg){
+    var el = $("sketchStatus");
+    if(el) el.textContent = msg;
+  }
+  function sketchSnapshot(){
+    try{ return sketchCanvasEl.toDataURL("image/png"); }catch(e){ return null; }
+  }
+  function sketchPushUndo(){
+    var snap = sketchSnapshot();
+    if(snap){
+      sketchUndoStack.push(snap);
+      if(sketchUndoStack.length > 20) sketchUndoStack.shift();
+    }
+  }
+  function sketchAutosave(){
+    try{
+      var snap = sketchSnapshot();
+      if(snap && snap.length < 1500000) localStorage.setItem(SKETCH_KEY, snap);
+    }catch(e){}
+  }
+  function sketchRestoreImage(dataUrl, done){
+    try{
+      var img = new Image();
+      img.onload = function(){
+        try{
+          sketchCtx.save();
+          sketchCtx.globalCompositeOperation = "source-over";
+          sketchCtx.clearRect(0, 0, sketchCanvasEl.width, sketchCanvasEl.height);
+          sketchCtx.drawImage(img, 0, 0, sketchCanvasEl.width, sketchCanvasEl.height);
+          sketchCtx.restore();
+        }catch(e){}
+        if(done) done();
+      };
+      img.onerror = function(){ if(done) done(); };
+      img.src = dataUrl;
+    }catch(e){ if(done) done(); }
+  }
+  function sketchPos(ev){
+    var rect = sketchCanvasEl.getBoundingClientRect();
+    var scaleX = sketchCanvasEl.width / Math.max(1, rect.width);
+    var scaleY = sketchCanvasEl.height / Math.max(1, rect.height);
+    return {
+      x: (ev.clientX - rect.left) * scaleX,
+      y: (ev.clientY - rect.top) * scaleY
+    };
+  }
+  function sketchStrokeTo(pt){
+    if(!sketchCtx || !sketchLast) return;
+    sketchCtx.save();
+    sketchCtx.lineCap = "round";
+    sketchCtx.lineJoin = "round";
+    if(sketchTool === "eraser"){
+      sketchCtx.globalCompositeOperation = "destination-out";
+      sketchCtx.strokeStyle = "rgba(0,0,0,1)";
+      sketchCtx.lineWidth = sketchSizePx * 2;
+    }else{
+      sketchCtx.globalCompositeOperation = "source-over";
+      sketchCtx.strokeStyle = sketchColor;
+      sketchCtx.lineWidth = sketchSizePx;
+    }
+    sketchCtx.beginPath();
+    sketchCtx.moveTo(sketchLast.x, sketchLast.y);
+    sketchCtx.lineTo(pt.x, pt.y);
+    sketchCtx.stroke();
+    sketchCtx.restore();
+    sketchLast = pt;
+  }
+  function sketchSetTool(tool){
+    sketchTool = tool === "eraser" ? "eraser" : "pen";
+    var penBtn = $("sketchPenBtn"), eraserBtn = $("sketchEraserBtn");
+    if(penBtn) penBtn.classList.toggle("sketch-tool-active", sketchTool === "pen");
+    if(eraserBtn) eraserBtn.classList.toggle("sketch-tool-active", sketchTool === "eraser");
+  }
+  function sketchSetColor(hex){
+    sketchColor = hex;
+    var input = $("sketchColorInput");
+    if(input && input.value !== hex) input.value = hex;
+    document.querySelectorAll(".sketch-swatch").forEach(function(b){
+      b.classList.toggle("active", String(b.getAttribute("data-sketch-color") || "").toLowerCase() === String(hex).toLowerCase());
+    });
+    if(sketchTool === "eraser") sketchSetTool("pen");
+  }
+  function sketchDownloadPng(){
+    var trigger = function(blob){
+      try{
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "vexia-sketch.png";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function(){ try{ URL.revokeObjectURL(url); }catch(e){} }, 4000);
+        sketchSetStatus("Sketch saved as PNG.");
+        return true;
+      }catch(e){ return false; }
+    };
+    try{
+      if(typeof sketchCanvasEl.toBlob === "function"){
+        sketchCanvasEl.toBlob(function(blob){
+          if(!blob || !trigger(blob)) sketchSetStatus("Could not export this sketch in this preview.");
+        }, "image/png");
+        return;
+      }
+    }catch(e){}
+    sketchSetStatus("PNG export is not supported in this preview.");
+  }
+  async function sketchSharePng(){
+    try{
+      if(typeof sketchCanvasEl.toBlob !== "function") throw new Error("PNG export unsupported here");
+      var blob = await new Promise(function(res, rej){
+        sketchCanvasEl.toBlob(function(b){ b ? res(b) : rej(new Error("PNG export failed")); }, "image/png");
+      });
+      var file = null;
+      try{ file = new File([blob], "vexia-sketch.png", { type: "image/png" }); }catch(e){}
+      if(file && navigator.canShare && navigator.canShare({ files: [file] })){
+        await navigator.share({ files: [file], title: "Zovex sketch" });
+        sketchSetStatus("Sketch shared.");
+        return;
+      }
+      if(navigator.share){
+        await navigator.share({ title: "Zovex sketch", text: "My Zovex sketch" });
+        sketchSetStatus("Shared (image sharing unavailable here, so no picture attached).");
+        return;
+      }
+      throw new Error("no share sheet here");
+    }catch(e){
+      if(e && e.name === "AbortError"){ sketchSetStatus("Share cancelled."); return; }
+      sketchDownloadPng();
+    }
+  }
+  function initSketchCanvas(){
+    if(!sketchCanvasEl) return;
+    try{ sketchCtx = sketchCanvasEl.getContext("2d"); }catch(e){ sketchCtx = null; }
+    if(!sketchCtx){
+      sketchSupported = false;
+      sketchSetStatus("Canvas drawing is not supported in this preview — open Zovex in Chrome or the APK to draw.");
+      return;
+    }
+    sketchSupported = true;
+    sketchCanvasEl.addEventListener("pointerdown", function(ev){
+      if(!sketchSupported) return;
+      ev.preventDefault();
+      try{ sketchCanvasEl.setPointerCapture(ev.pointerId); }catch(e){}
+      sketchPushUndo();
+      sketchDrawing = true;
+      sketchLast = sketchPos(ev);
+      sketchStrokeTo(sketchLast);
+    });
+    sketchCanvasEl.addEventListener("pointermove", function(ev){
+      if(!sketchDrawing) return;
+      sketchStrokeTo(sketchPos(ev));
+    });
+    function endStroke(){
+      if(!sketchDrawing) return;
+      sketchDrawing = false;
+      sketchLast = null;
+      sketchAutosave();
+    }
+    sketchCanvasEl.addEventListener("pointerup", endStroke);
+    sketchCanvasEl.addEventListener("pointercancel", endStroke);
+    document.querySelectorAll(".sketch-swatch").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        sketchSetColor(btn.getAttribute("data-sketch-color") || "#22d3ee");
+      });
+    });
+    var colorInput = $("sketchColorInput");
+    if(colorInput) colorInput.addEventListener("input", function(){ sketchSetColor(colorInput.value); });
+    var sizeRange = $("sketchSizeRange"), sizeValue = $("sketchSizeValue");
+    if(sizeRange) sizeRange.addEventListener("input", function(){
+      sketchSizePx = Math.min(28, Math.max(2, Number(sizeRange.value) || 5));
+      if(sizeValue) sizeValue.textContent = sketchSizePx + "px";
+    });
+    var penBtn = $("sketchPenBtn"), eraserBtn = $("sketchEraserBtn");
+    if(penBtn) penBtn.addEventListener("click", function(){ sketchSetTool("pen"); });
+    if(eraserBtn) eraserBtn.addEventListener("click", function(){ sketchSetTool("eraser"); });
+    var undoBtn = $("sketchUndoBtn");
+    if(undoBtn) undoBtn.addEventListener("click", function(){
+      var snap = sketchUndoStack.pop();
+      if(!snap){ sketchSetStatus("Nothing to undo."); return; }
+      sketchRestoreImage(snap, function(){ sketchAutosave(); sketchSetStatus("Undone."); });
+    });
+    var clearBtn = $("sketchClearBtn");
+    if(clearBtn) clearBtn.addEventListener("click", function(){
+      sketchPushUndo();
+      try{
+        sketchCtx.save();
+        sketchCtx.globalCompositeOperation = "source-over";
+        sketchCtx.clearRect(0, 0, sketchCanvasEl.width, sketchCanvasEl.height);
+        sketchCtx.restore();
+      }catch(e){}
+      sketchAutosave();
+      sketchSetStatus("Canvas cleared — Undo can bring it back.");
+    });
+    var saveBtn = $("sketchSaveBtn");
+    if(saveBtn) saveBtn.addEventListener("click", sketchDownloadPng);
+    var shareBtn = $("sketchShareBtn");
+    if(shareBtn) shareBtn.addEventListener("click", function(){ sketchSharePng(); });
+    try{
+      var saved = localStorage.getItem(SKETCH_KEY);
+      if(saved) sketchRestoreImage(saved, null);
+    }catch(e){}
+  }
+  initSketchCanvas();
 
   /* ================= API key inputs ================= */
   function updateEngineStatus(){
