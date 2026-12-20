@@ -129,12 +129,6 @@
   .boot-title{font-size:clamp(34px,9vw,78px);font-weight:900;font-style:italic;letter-spacing:.16em;text-transform:uppercase;color:#fff;text-shadow:-3px 0 0 rgba(0,235,255,.85),3px 0 0 rgba(255,42,165,.85),0 0 36px rgba(145,70,255,.7);opacity:0;transform:scale(1.45);transition:transform .28s cubic-bezier(.12,.95,.25,1),opacity .12s ease-out;padding-left:.16em}
   .boot-sub{margin-top:12px;padding:5px 14px;border-left:2px solid #ff2ea5;border-right:2px solid #0de0ff;font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:rgba(255,255,255,.82);opacity:0;transition:opacity .3s ease .12s}
   .boot-stage.boot-slam .boot-kicker,.boot-stage.boot-slam .boot-title,.boot-stage.boot-slam .boot-sub{opacity:1;transform:scale(1) translateY(0)}
-  .boot-progress{position:absolute;bottom:11vh;left:0;right:0;height:3px;background:rgba(255,255,255,.1);z-index:12;transition:opacity .4s ease}
-  .boot-progress>div{height:100%;width:0%;background:linear-gradient(90deg,#0de0ff,#9b4dff,#ff2ea5)}
-  .boot-hud{position:absolute;bottom:calc(11vh + 8px);width:100%;text-align:center;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.5);z-index:12;pointer-events:none;transition:opacity .4s ease}
-  #bootIntro.boot-done .boot-progress,#bootIntro.boot-done .boot-hud{opacity:0}
-  .boot-skip{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(11vh + 16px);z-index:13;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(10,10,16,.55);color:rgba(255,255,255,.85);font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:opacity .35s ease}
-  #bootIntro.boot-done .boot-skip{opacity:0;pointer-events:none}
   .boot-welcome{position:absolute;inset:0;z-index:14;display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;visibility:hidden;transform:translateY(14px) scale(.98);transition:opacity .5s ease,transform .5s cubic-bezier(.16,1,.3,1),visibility .5s}
   .boot-welcome.boot-show{opacity:1;visibility:visible;transform:none}
   .boot-card{width:min(100%,380px);text-align:center;padding:30px 26px 24px;border-radius:26px;background:rgba(16,16,22,.62);border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.09);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
@@ -143,9 +137,6 @@
   .boot-welcome-sub{font-size:13px;line-height:1.55;color:rgba(255,255,255,.72);margin:0 0 22px}
   .boot-continue{width:100%;padding:15px 20px;border:none;border-radius:999px;font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#fff;cursor:pointer;background:linear-gradient(90deg,#0891b2,#7c3aed,#db2777);box-shadow:0 10px 30px rgba(147,51,234,.45),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .15s ease}
   .boot-continue:active{transform:scale(.97)}
-  .boot-row{display:flex;gap:10px;margin-top:12px}
-  .boot-ghost{flex:1;padding:11px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:rgba(255,255,255,.85);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;transition:background .15s ease,border-color .15s ease}
-  .boot-ghost.boot-active{border-color:#0de0ff;color:#7eeeff;background:rgba(13,224,255,.14)}
   @media (prefers-reduced-motion: reduce){#bootIntro,.boot-reticle,.boot-flash,.boot-welcome{transition:none}}
   .empty-title{margin:0;font-size:31px;font-weight:700;letter-spacing:-.02em}
   .empty-sub{margin:10px 0 0;color:var(--muted);font-size:14px;letter-spacing:.01em}
@@ -588,19 +579,12 @@
       <div class="boot-title">Vexia Zovex</div>
       <div class="boot-sub">v1.0 — Kaze</div>
     </div>
-    <div class="boot-progress" aria-hidden="true"><div id="bootBarFill"></div></div>
-    <div class="boot-hud" id="bootHud" aria-hidden="true">0.0s / 5.0s</div>
-    <button class="boot-skip" id="bootSkip" type="button">Skip</button>
     <div class="boot-welcome" id="bootWelcome">
       <div class="boot-card">
         <div class="boot-card-orb" aria-hidden="true"></div>
         <div class="boot-welcome-title">Welcome to Vexia Zovex</div>
         <p class="boot-welcome-sub">Your pocket companion is online.<br>v1.0 — Kaze • Forged by Vexia Studio</p>
         <button class="boot-continue" id="bootContinue" type="button">Continue →</button>
-        <div class="boot-row">
-          <button class="boot-ghost" id="bootReplay" type="button">↻ Replay intro</button>
-          <button class="boot-ghost" id="bootSound" type="button" aria-pressed="false">♪ Sound off</button>
-        </div>
       </div>
     </div>
   </div>
@@ -614,13 +598,8 @@
   var stage = document.getElementById("bootStage");
   var reticle = document.getElementById("bootReticle");
   var flash = document.getElementById("bootFlash");
-  var barFill = document.getElementById("bootBarFill");
-  var hud = document.getElementById("bootHud");
   var welcome = document.getElementById("bootWelcome");
   var btnContinue = document.getElementById("bootContinue");
-  var btnReplay = document.getElementById("bootReplay");
-  var btnSound = document.getElementById("bootSound");
-  var btnSkip = document.getElementById("bootSkip");
 
   var reduced = false;
   try{ reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(e){}
@@ -636,8 +615,9 @@
   var WHOOSH = firstRun ? 0.31 : 0.27;
 
   var startTime = performance.now();
-  var slammed = false, whooshed = false, finished = false, dismissed = false, rafId = null;
-  var soundOn = false, audioCtx = null;
+  var slammed = false, finished = false, dismissed = false, rafId = null;
+  var audioCtx = null, masterGain = null, verbSend = null;
+  var audioBoomDone = false, audioWhooshDone = false;
   var hasRaf = typeof window.requestAnimationFrame === "function";
 
   /* ---- WebGL (own short-lived context, released on dismiss) ---- */
@@ -747,54 +727,127 @@
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  /* ---- Procedural SFX (only after the user enables sound) ---- */
+  /* ---- Rich procedural hype audio (synthesized live; unlocked by first touch) ---- */
   function ensureAudio(){
     if(!audioCtx){
       var AC = window.AudioContext || window.webkitAudioContext;
       if(!AC) return false;
       audioCtx = new AC();
+      masterGain = audioCtx.createGain(); masterGain.gain.value = 0.85;
+      var comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -18; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.24;
+      masterGain.connect(comp); comp.connect(audioCtx.destination);
+      verbSend = audioCtx.createGain(); verbSend.gain.value = 1.0;
+      var dly = audioCtx.createDelay(1.0); dly.delayTime.value = 0.27;
+      var fb = audioCtx.createGain(); fb.gain.value = 0.34;
+      var lp = audioCtx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1800;
+      var wet = audioCtx.createGain(); wet.gain.value = 0.5;
+      verbSend.connect(dly); dly.connect(lp); lp.connect(fb); fb.connect(dly); lp.connect(wet); wet.connect(masterGain);
     }
     if(audioCtx.state === "suspended") audioCtx.resume();
     return true;
   }
+  function noiseBuffer(dur){
+    var len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+    var buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    var data = buffer.getChannelData(0);
+    for(var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    return buffer;
+  }
   function boomSfx(vol, dur){
-    if(!soundOn || !ensureAudio()) return;
+    if(!audioCtx) return;
     try{
       var t = audioCtx.currentTime;
-      var osc = audioCtx.createOscillator();
-      var g = audioCtx.createGain();
-      var lp = audioCtx.createBiquadFilter();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(140, t);
-      osc.frequency.exponentialRampToValueAtTime(30, t + dur * 0.7);
-      lp.type = "lowpass";
-      lp.frequency.setValueAtTime(420, t);
-      lp.frequency.exponentialRampToValueAtTime(65, t + dur * 0.75);
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(vol, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      osc.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
-      osc.start(t); osc.stop(t + dur + 0.05);
+      var sub = audioCtx.createOscillator(); sub.type = "sine";
+      sub.frequency.setValueAtTime(120, t);
+      sub.frequency.exponentialRampToValueAtTime(27, t + dur * 0.72);
+      var sg = audioCtx.createGain();
+      sg.gain.setValueAtTime(0.001, t);
+      sg.gain.linearRampToValueAtTime(vol, t + 0.015);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      sub.connect(sg); sg.connect(masterGain); sg.connect(verbSend);
+      sub.start(t); sub.stop(t + dur + 0.05);
+      [-4, 5].forEach(function(det){
+        var o = audioCtx.createOscillator(); o.type = "sawtooth"; o.detune.value = det;
+        o.frequency.setValueAtTime(96, t);
+        o.frequency.exponentialRampToValueAtTime(29, t + dur * 0.6);
+        var f = audioCtx.createBiquadFilter(); f.type = "lowpass";
+        f.frequency.setValueAtTime(900, t);
+        f.frequency.exponentialRampToValueAtTime(80, t + dur * 0.7);
+        var g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(vol * 0.22, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.8);
+        o.connect(f); f.connect(g); g.connect(masterGain);
+        o.start(t); o.stop(t + dur + 0.05);
+      });
+      var nb = noiseBuffer(0.5);
+      var ns = audioCtx.createBufferSource(); ns.buffer = nb;
+      var nf = audioCtx.createBiquadFilter(); nf.type = "lowpass";
+      nf.frequency.setValueAtTime(2400, t);
+      nf.frequency.exponentialRampToValueAtTime(120, t + 0.35);
+      var ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(vol * 0.7, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      ns.connect(nf); nf.connect(ng); ng.connect(masterGain); ng.connect(verbSend);
+      ns.start(t); ns.stop(t + 0.5);
+      var cs = audioCtx.createBufferSource(); cs.buffer = nb;
+      var cf = audioCtx.createBiquadFilter(); cf.type = "highpass"; cf.frequency.value = 3200;
+      var cg = audioCtx.createGain();
+      cg.gain.setValueAtTime(vol * 0.35, t);
+      cg.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      cs.connect(cf); cf.connect(cg); cg.connect(masterGain);
+      cs.start(t); cs.stop(t + 0.12);
+      [523.25, 1244.5, 2093.0].forEach(function(fr, idx){
+        var o = audioCtx.createOscillator(); o.type = "sine"; o.frequency.value = fr;
+        var g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(vol * 0.10 / (idx + 1), t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.5 + idx * 0.12);
+        o.connect(g); g.connect(masterGain); g.connect(verbSend);
+        o.start(t); o.stop(t + 1.0);
+      });
     }catch(e){}
   }
   function whooshSfx(){
-    if(!soundOn || !ensureAudio()) return;
+    if(!audioCtx) return;
     try{
-      var t = audioCtx.currentTime, dur = 0.85;
-      var len = Math.floor(audioCtx.sampleRate * dur);
-      var buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-      var data = buffer.getChannelData(0);
-      for(var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-      var src = audioCtx.createBufferSource(); src.buffer = buffer;
-      var bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.4;
-      bp.frequency.setValueAtTime(320, t);
-      bp.frequency.exponentialRampToValueAtTime(3400, t + dur * 0.8);
+      var t = audioCtx.currentTime, dur = 0.95;
+      var ns = audioCtx.createBufferSource(); ns.buffer = noiseBuffer(dur + 0.1);
+      var bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.1;
+      bp.frequency.setValueAtTime(280, t);
+      bp.frequency.exponentialRampToValueAtTime(4200, t + dur * 0.85);
       var g = audioCtx.createGain();
       g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.16, t + 0.25);
+      g.gain.linearRampToValueAtTime(0.20, t + dur * 0.55);
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      src.connect(bp); bp.connect(g); g.connect(audioCtx.destination);
-      src.start(t); src.stop(t + dur + 0.05);
+      ns.connect(bp); bp.connect(g); g.connect(masterGain); g.connect(verbSend);
+      ns.start(t); ns.stop(t + dur + 0.05);
+      var o = audioCtx.createOscillator(); o.type = "sine";
+      o.frequency.setValueAtTime(38, t);
+      o.frequency.exponentialRampToValueAtTime(92, t + dur * 0.9);
+      var og = audioCtx.createGain();
+      og.gain.setValueAtTime(0.001, t);
+      og.gain.linearRampToValueAtTime(0.10, t + dur * 0.6);
+      og.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(og); og.connect(masterGain);
+      o.start(t); o.stop(t + dur + 0.05);
+    }catch(e){}
+  }
+  function stingSfx(){
+    if(!audioCtx) return;
+    try{
+      var t = audioCtx.currentTime, dur = 0.5;
+      var ns = audioCtx.createBufferSource(); ns.buffer = noiseBuffer(dur + 0.1);
+      var bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.2;
+      bp.frequency.setValueAtTime(3600, t);
+      bp.frequency.exponentialRampToValueAtTime(240, t + dur * 0.85);
+      var g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      ns.connect(bp); bp.connect(g); g.connect(masterGain); g.connect(verbSend);
+      ns.start(t); ns.stop(t + dur + 0.05);
     }catch(e){}
   }
 
@@ -807,27 +860,14 @@
     if(gl) drawFrame(DURATION, 1);
     stage.classList.remove("boot-slam");
     reticle.classList.remove("boot-lock");
-    if(barFill) barFill.style.width = "100%";
-    root.classList.add("boot-done");
     welcome.classList.add("boot-show");
-  }
-  function restart(){
-    if(dismissed) return;
-    finished = false; slammed = false; whooshed = false;
-    startTime = performance.now();
-    stage.classList.remove("boot-slam");
-    reticle.classList.remove("boot-lock");
-    flash.classList.remove("boot-hit");
-    welcome.classList.remove("boot-show");
-    root.classList.remove("boot-done");
-    resize();
-    if(gl && hasRaf && rafId === null){ rafId = requestAnimationFrame(frame); }
-    else if(!gl || reduced || !hasRaf){ finished = true; root.classList.add("boot-done"); welcome.classList.add("boot-show"); }
   }
   function dismiss(){
     if(dismissed) return;
     dismissed = true;
-    boomSfx(0.30, 0.9);
+    ensureAudio();
+    stingSfx();
+    boomSfx(0.42, 1.0);
     flash.classList.add("boot-hit");
     root.classList.add("boot-exit");
     window.removeEventListener("resize", resize);
@@ -842,45 +882,28 @@
     var total = (now - startTime) * 0.001;
     var prog = total / DURATION;
     if(prog > LOCK && prog < 0.86) reticle.classList.add("boot-lock");
-    if(prog > WHOOSH && !whooshed && prog < 0.86){ whooshed = true; whooshSfx(); }
     if(prog > SLAM && !slammed && prog < 0.86){
       slammed = true;
       stage.classList.add("boot-slam");
       flash.classList.add("boot-hit");
       requestAnimationFrame(function(){ flash.classList.remove("boot-hit"); });
-      boomSfx(0.36, 1.15);
     }
+    if(audioCtx && !audioWhooshDone && prog > WHOOSH && prog < SLAM){ audioWhooshDone = true; whooshSfx(); }
+    if(audioCtx && !audioBoomDone && prog > SLAM && prog < 0.9){ audioBoomDone = true; boomSfx(0.5, 1.3); }
     if(prog >= 0.86){
       stage.classList.remove("boot-slam");
       reticle.classList.remove("boot-lock");
     }
     drawFrame(total, prog);
-    if(barFill) barFill.style.width = (Math.min(1, prog) * 100).toFixed(1) + "%";
-    if(hud) hud.textContent = (Math.min(total, DURATION)).toFixed(1) + "s / " + DURATION.toFixed(1) + "s";
     if(prog >= 1){ finishIntro(); return; }
     rafId = requestAnimationFrame(frame);
   }
 
   if(btnContinue) btnContinue.addEventListener("click", function(ev){ ev.stopPropagation(); dismiss(); });
-  if(btnReplay) btnReplay.addEventListener("click", function(ev){ ev.stopPropagation(); restart(); });
-  if(btnSound) btnSound.addEventListener("click", function(ev){
-    ev.stopPropagation();
-    soundOn = !soundOn;
-    btnSound.textContent = soundOn ? "♪ Sound on" : "♪ Sound off";
-    btnSound.setAttribute("aria-pressed", soundOn ? "true" : "false");
-    btnSound.classList.toggle("boot-active", soundOn);
-    if(soundOn) boomSfx(0.30, 0.9);
-  });
-  if(btnSkip) btnSkip.addEventListener("click", function(ev){ ev.stopPropagation(); finishIntro(); });
-  root.addEventListener("pointerdown", function(ev){
-    if(finished || dismissed) return;
-    if(ev.target && ev.target.closest && ev.target.closest(".boot-welcome, .boot-skip")) return;
-    finishIntro();
-  });
+  root.addEventListener("pointerdown", function(){ ensureAudio(); });
 
   if(reduced || !gl || !hasRaf){
     if(!gl) canvas.style.display = "none";
-    if(btnReplay) btnReplay.style.display = "none";
     finishIntro();
   } else {
     rafId = requestAnimationFrame(frame);
