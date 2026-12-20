@@ -44,6 +44,46 @@ jobs:
             echo "assets/android-res missing - keeping default Capacitor icon"
           fi
 
+      - name: Install Zovex Bridge Plugin (native TTS + STT)
+        run: |
+          if [ -f assets/android-native/ZovexBridgePlugin.java ]; then
+            mkdir -p android/app/src/main/java/dev/vexia/zovex
+            cp assets/android-native/ZovexBridgePlugin.java android/app/src/main/java/dev/vexia/zovex/ZovexBridgePlugin.java
+            python3 - <<'PY'
+          import pathlib
+          act_path = pathlib.Path("android/app/src/main/java/dev/vexia/zovex/MainActivity.java")
+          src = act_path.read_text()
+          if "ZovexBridgePlugin.class" not in src:
+              anchor = "super.onCreate(savedInstanceState);"
+              assert anchor in src, "MainActivity onCreate anchor missing"
+              src = src.replace(anchor, "registerPlugin(ZovexBridgePlugin.class);\n        " + anchor, 1)
+              act_path.write_text(src)
+          man_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          man = man_path.read_text()
+          if "android.permission.RECORD_AUDIO" not in man:
+              man = man.replace("<application", '<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application', 1)
+          if "android.intent.action.TTS_SERVICE" not in man:
+              queries = "\n".join([
+                  "    <queries>",
+                  "        <intent>",
+                  '            <action android:name="android.intent.action.TTS_SERVICE" />',
+                  "        </intent>",
+                  "        <intent>",
+                  '            <action android:name="android.speech.RecognitionService" />',
+                  "        </intent>",
+                  "    </queries>",
+                  "",
+              ])
+              assert "</manifest>" in man, "manifest close anchor missing"
+              man = man.replace("</manifest>", queries + "</manifest>", 1)
+          man_path.write_text(man)
+          print("ZovexBridgePlugin installed into generated Android project")
+          PY
+            grep -n "ZovexBridgePlugin" android/app/src/main/java/dev/vexia/zovex/MainActivity.java
+          else
+            echo "assets/android-native/ZovexBridgePlugin.java missing - native voice bridge skipped"
+          fi
+
       - name: Configure Version 1.0-kaze & Cleartext/Network Access
         run: |
           sed -i 's/versionName "1.0"/versionName "1.0-kaze"/g' android/app/build.gradle
