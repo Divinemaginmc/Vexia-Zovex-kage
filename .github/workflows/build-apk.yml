@@ -90,9 +90,24 @@ jobs:
               assert "</manifest>" in man, "manifest close anchor missing"
               man = man.replace("</manifest>", queries + "</manifest>", 1)
           man_path.write_text(man)
+          grad_path = pathlib.Path("android/app/build.gradle")
+          grad = grad_path.read_text()
+          if "genai-prompt" not in grad:
+              dep_anchor = "implementation project(':capacitor-android')"
+              assert dep_anchor in grad, "capacitor-android dependency anchor missing"
+              grad = grad.replace(dep_anchor, dep_anchor + "\n    implementation 'com.google.mlkit:genai-prompt:1.0.0'", 1)
+              grad_path.write_text(grad)
+          var_path = pathlib.Path("android/variables.gradle")
+          vars_txt = var_path.read_text()
+          if "minSdkVersion = 26" not in vars_txt:
+              assert "minSdkVersion = 22" in vars_txt, "minSdkVersion anchor missing"
+              vars_txt = vars_txt.replace("minSdkVersion = 22", "minSdkVersion = 26", 1)
+              var_path.write_text(vars_txt)
+          print("ML Kit GenAI Prompt dependency + minSdk 26 installed")
           print("ZovexBridgePlugin installed into generated Android project")
           PY
             grep -n "ZovexBridgePlugin" android/app/src/main/java/dev/vexia/zovex/MainActivity.java
+          grep -n "genai-prompt" android/app/build.gradle
           else
             echo "assets/android-native/ZovexBridgePlugin.java missing - native voice bridge skipped"
           fi

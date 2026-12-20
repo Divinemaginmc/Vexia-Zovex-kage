@@ -1491,6 +1491,19 @@
             <p class="key-hint">Free keys are issued at groq.com. If both keys are saved, Groq is tried first, then Gemini, then the keyless Pollinations engine.</p>
             <div class="key-status" id="keyStatus" role="status"></div>
           </div>
+          <div class="card">
+            <h3>On-device AI — Gemini Nano <span class="tag">Experimental</span></h3>
+            <p>Runs entirely on this phone through Google's AICore system service — no network, no key, and nothing leaves the device. Only supported phones can use it (Pixel 9/10-series, Galaxy S25 and newer, and similar); everywhere else Zovex honestly falls back to the engines above.</p>
+            <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="nanoToggle"> <span>Use on-device AI when available</span></label>
+            <p style="margin-top:10px">
+              <span class="engine-live"><span class="status-dot" aria-hidden="true"></span><span id="nanoStatusText">Not checked yet</span></span>
+            </p>
+            <div class="agent-actions" style="margin-top:10px">
+              <button class="btn-secondary" id="nanoCheckBtn" type="button">Check this device</button>
+              <button class="btn-secondary" id="nanoDownloadBtn" type="button" hidden>Download on-device model</button>
+            </div>
+            <p class="key-hint">The first model download is large and needs Wi-Fi; AICore owns the model after that. Nano's memory is small (about 4k tokens), so Zovex sends a trimmed recent window — long or image-heavy chats still lean on the online engines.</p>
+          </div>
         </div>
 
         <!-- Section D — Experimental agent (inspired by Mika) -->
@@ -4393,9 +4406,125 @@
     refreshVisionIndexFromBridge();
   })();
 
+  /* ================= On-device AI (Gemini Nano via AICore, experimental) ================= */
+  var NANO_PREF_KEY = "vexia_zovex_nano_pref";
+  var nanoPref = loadJSON(NANO_PREF_KEY, { on: false });
+  if(!nanoPref || typeof nanoPref.on !== "boolean") nanoPref = { on: false };
+  var nanoToggleEl = $("nanoToggle"), nanoStatusEl = $("nanoStatusText");
+  var nanoCheckBtnEl = $("nanoCheckBtn"), nanoDownloadBtnEl = $("nanoDownloadBtn");
+  var nanoKnownStatus = "";
+  var nanoFallbackNoted = false;
+  function saveNanoPref(){ saveJSON(NANO_PREF_KEY, nanoPref); }
+  function nanoBridge(){
+    var b = zovexBridge();
+    return (b && typeof b.nanoGenerate === "function" && typeof b.nanoStatus === "function") ? b : null;
+  }
+  function nanoSetStatus(text){ if(nanoStatusEl) nanoStatusEl.textContent = text; }
+  function nanoDescribe(status, message){
+    if(status === "available") return "On-device model ready \u2014 replies never leave this phone";
+    if(status === "downloadable") return "This phone supports on-device AI, but the model is not downloaded yet";
+    if(status === "downloading") return "On-device model downloading in the background\u2026";
+    if(status === "unavailable") return "Not available on this device (no AICore / unsupported phone)";
+    if(status === "nobridge") return "Open the installed APK for on-device AI (this preview cannot reach AICore)";
+    return message ? ("On-device check failed: " + message) : "On-device check failed";
+  }
+  async function refreshNanoStatus(){
+    var b = nanoBridge();
+    if(!b){
+      nanoKnownStatus = "nobridge";
+      nanoSetStatus(nanoDescribe("nobridge"));
+      if(nanoToggleEl) nanoToggleEl.disabled = true;
+      if(nanoDownloadBtnEl) nanoDownloadBtnEl.hidden = true;
+      return;
+    }
+    if(nanoToggleEl) nanoToggleEl.disabled = false;
+    try{
+      var r = await b.nanoStatus();
+      nanoKnownStatus = (r && r.status) || "error";
+      nanoSetStatus(nanoDescribe(nanoKnownStatus, r && r.message));
+    }catch(e){
+      nanoKnownStatus = "error";
+      nanoSetStatus(nanoDescribe("error", e && (e.message || String(e))));
+    }
+    if(nanoDownloadBtnEl) nanoDownloadBtnEl.hidden = nanoKnownStatus !== "downloadable";
+  }
+  if(nanoToggleEl){
+    nanoToggleEl.checked = !!nanoPref.on;
+    nanoToggleEl.addEventListener("change", function(){
+      nanoPref.on = !!nanoToggleEl.checked;
+      saveNanoPref();
+      updateEngineStatus();
+      if(nanoPref.on) refreshNanoStatus();
+    });
+  }
+  if(nanoCheckBtnEl) nanoCheckBtnEl.addEventListener("click", function(){ refreshNanoStatus(); });
+  if(nanoDownloadBtnEl) nanoDownloadBtnEl.addEventListener("click", async function(){
+    var b = nanoBridge();
+    if(!b) return;
+    nanoDownloadBtnEl.hidden = true;
+    nanoSetStatus("Starting on-device model download\u2026");
+    try{
+      await b.nanoDownload();
+      nanoKnownStatus = "downloading";
+      nanoSetStatus(nanoDescribe("downloading"));
+    }catch(e){
+      nanoSetStatus(nanoDescribe("error", e && (e.message || String(e))));
+    }
+  });
+  function buildNanoTurns(messages){
+    var budget = 10000, used = 0, sys = "";
+    var rest = [];
+    (messages || []).forEach(function(m){
+      if(m.role === "system"){ if(!sys) sys = String(m.content || ""); }
+      else rest.push(m);
+    });
+    var kept = [];
+    for(var i = rest.length - 1; i >= 0; i--){
+      var txt = String(rest[i].content || "");
+      if(used + txt.length > budget) break;
+      kept.unshift({ role: rest[i].role === "assistant" ? "assistant" : "user", text: txt });
+      used += txt.length;
+    }
+    if(!kept.length && rest.length){
+      kept = [{ role: "user", text: String(rest[rest.length - 1].content || "").slice(-2000) }];
+      used = kept[0].text.length;
+    }
+    if(sys && kept.length){
+      var sysText = sys.slice(0, Math.min(4000, Math.max(0, budget - used)));
+      if(sysText){
+        if(kept[0].role === "user") kept[0] = { role: "user", text: sysText + "\n\n" + kept[0].text };
+        else kept.unshift({ role: "user", text: sysText });
+      }
+    }
+    return kept;
+  }
+  async function fetchNano(messages){
+    if(!nanoPref.on) return null;
+    if(!nanoBridge()){ nanoKnownStatus = "nobridge"; return null; }
+    if(!nanoKnownStatus) await refreshNanoStatus();
+    if(nanoKnownStatus === "unavailable" || nanoKnownStatus === "nobridge") return null;
+    var turns = buildNanoTurns(messages);
+    if(!turns.length) return null;
+    try{
+      var r = await nanoBridge().nanoGenerate({ messages: turns });
+      var text = r && typeof r.text === "string" ? r.text.trim() : "";
+      if(text){ nanoKnownStatus = "available"; return text; }
+      return null;
+    }catch(e){
+      var msg = String((e && e.message) || e || "");
+      var m = msg.match(/NANO_NOTREADY:([a-z]+)/);
+      if(m){ nanoKnownStatus = m[1]; nanoSetStatus(nanoDescribe(m[1])); }
+      else { nanoKnownStatus = "error"; nanoSetStatus(nanoDescribe("error", msg)); }
+      if(!nanoFallbackNoted){ nanoFallbackNoted = true; showToast("On-device AI unavailable \u2014 using online engine"); }
+      return null;
+    }
+  }
+  refreshNanoStatus();
+
   /* ================= API key inputs ================= */
   function updateEngineStatus(){
-    if(apiKeys.groq) engineStatusEl.textContent = "Optional Groq key active";
+    if(nanoPref.on && nanoKnownStatus === "available") engineStatusEl.textContent = "On-device Gemini Nano active (experimental)";
+    else if(apiKeys.groq) engineStatusEl.textContent = "Optional Groq key active";
     else if(apiKeys.gemini) engineStatusEl.textContent = "Optional Gemini key active";
     else engineStatusEl.textContent = "Default engine active — Pollinations (keyless)";
   }
@@ -5832,7 +5961,8 @@
 
     var full = "";
     try{
-      full = await fetchAI(messages, abortController ? abortController.signal : undefined);
+      full = await fetchNano(messages);
+      if(!full && !stopRequested) full = await fetchAI(messages, abortController ? abortController.signal : undefined);
       if(!stopRequested && imageRequestText && !hasAiHtmlFence(full)){
         full = String(full || "").trim() + "\n\nHere is the image, made with HTML:\n\n" + buildLocalAiHtmlImageFence(imageRequestText);
       }

@@ -33,6 +33,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.concurrent.ExecutionException;
+import com.google.mlkit.genai.common.DownloadCallback;
+import com.google.mlkit.genai.common.FeatureStatus;
+import com.google.mlkit.genai.common.GenAiException;
+import com.google.mlkit.genai.prompt.Candidate;
+import com.google.mlkit.genai.prompt.Content;
+import com.google.mlkit.genai.prompt.GenerateContentRequest;
+import com.google.mlkit.genai.prompt.GenerateContentResponse;
+import com.google.mlkit.genai.prompt.Generation;
+import com.google.mlkit.genai.prompt.GenerativeModelFutures;
+import com.google.mlkit.genai.prompt.TextPart;
 
 /**
  * ZovexBridge — native Android voice for the Zovex WebView.
@@ -56,6 +68,10 @@ import org.json.JSONArray;
  * Vision HTML vault (filesDir/zovex_vision/, traversal-checked):
  *   saveVisionHtml({name,html}), readVisionHtml({name}),
  *   listVisionHtml(), deleteVisionHtml({name})
+ * On-device AI (experimental, ML Kit GenAI Prompt API over AICore / Gemini Nano):
+ *   nanoStatus()                          -> { status, code } (available|downloadable|downloading|unavailable|error)
+ *   nanoDownload()                        -> { started:true } (poll nanoStatus for progress)
+ *   nanoGenerate({messages:[{role,text}]})-> { text }; rejects "NANO_NOTREADY:<status>" when model not ready
  */
 @CapacitorPlugin(
     name = "ZovexBridge",
@@ -656,6 +672,111 @@ public class ZovexBridgePlugin extends Plugin implements TextToSpeech.OnInitList
             call.resolve(result);
         } catch (Exception e) {
             call.reject("deleteVisionHtml failed: " + e.getMessage());
+        }
+    }
+
+    private GenerativeModelFutures nanoFutures = null;
+
+    private synchronized GenerativeModelFutures nanoFutures() {
+        if (nanoFutures == null) {
+            nanoFutures = GenerativeModelFutures.from(Generation.INSTANCE.getClient());
+        }
+        return nanoFutures;
+    }
+
+    private String nanoStatusName(int code) {
+        if (code == FeatureStatus.AVAILABLE) return "available";
+        if (code == FeatureStatus.DOWNLOADABLE) return "downloadable";
+        if (code == FeatureStatus.DOWNLOADING) return "downloading";
+        return "unavailable";
+    }
+
+    @PluginMethod
+    public void nanoStatus(PluginCall call) {
+        try {
+            Integer code = nanoFutures().checkStatus().get();
+            int c = code == null ? FeatureStatus.UNAVAILABLE : code.intValue();
+            JSObject out = new JSObject();
+            out.put("status", nanoStatusName(c));
+            out.put("code", c);
+            call.resolve(out);
+        } catch (Exception e) {
+            JSObject out = new JSObject();
+            out.put("status", "error");
+            out.put("message", String.valueOf(e.getMessage()));
+            call.resolve(out);
+        }
+    }
+
+    @PluginMethod
+    public void nanoDownload(PluginCall call) {
+        try {
+            nanoFutures().download(new DownloadCallback() {
+                @Override
+                public void onDownloadStarted(long bytesDownloaded) {
+                }
+
+                @Override
+                public void onDownloadProgress(long bytesDownloaded) {
+                }
+
+                @Override
+                public void onDownloadCompleted() {
+                }
+
+                @Override
+                public void onDownloadFailed(GenAiException e) {
+                }
+            });
+            JSObject out = new JSObject();
+            out.put("started", true);
+            call.resolve(out);
+        } catch (Exception e) {
+            call.reject("nanoDownload failed: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void nanoGenerate(PluginCall call) {
+        JSONArray turns = call.getArray("messages");
+        if (turns == null || turns.length() == 0) {
+            call.reject("No messages for on-device AI");
+            return;
+        }
+        try {
+            List<Content> history = new ArrayList<>();
+            for (int i = 0; i < turns.length(); i++) {
+                JSONObject turn = turns.optJSONObject(i);
+                if (turn == null) continue;
+                String text = turn.optString("text", "");
+                if (text == null || text.trim().isEmpty()) continue;
+                Content.Role role = "assistant".equals(turn.optString("role", "user"))
+                    ? Content.Role.MODEL : Content.Role.USER;
+                history.add(new Content.Builder().setRole(role).addPart(new TextPart(text)).build());
+            }
+            if (history.isEmpty()) {
+                call.reject("Empty prompt for on-device AI");
+                return;
+            }
+            Integer code = nanoFutures().checkStatus().get();
+            if (code == null || code.intValue() != FeatureStatus.AVAILABLE) {
+                int c = code == null ? FeatureStatus.UNAVAILABLE : code.intValue();
+                call.reject("NANO_NOTREADY:" + nanoStatusName(c));
+                return;
+            }
+            GenerateContentResponse resp = nanoFutures()
+                .generateContent(new GenerateContentRequest.Builder(history).build()).get();
+            String text = "";
+            List<Candidate> candidates = resp.getCandidates();
+            if (candidates != null && !candidates.isEmpty()) {
+                text = candidates.get(0).getText();
+            }
+            JSObject out = new JSObject();
+            out.put("text", text == null ? "" : text);
+            call.resolve(out);
+        } catch (Exception e) {
+            Throwable cause = (e instanceof ExecutionException && e.getCause() != null) ? e.getCause() : e;
+            call.reject(String.valueOf(cause.getMessage()));
         }
     }
 
