@@ -1266,6 +1266,65 @@
           </div>
         </div>
 
+        <!-- Section B3 — Evolution: memory blocks, skills, daily dreaming -->
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title">Evolution — better every day</span>
+            <span class="section-note">Memory blocks • skills • daily dream</span>
+          </div>
+
+          <div class="card">
+            <h3>Daily dream <span class="tag">Auto</span></h3>
+            <p>Every day, on your first launch, Zovex reflects on recent conversations while you are away — distilling corrections, patterns and preferences into <strong>lessons</strong>, and turning repeated wins into reusable <strong>skills</strong>. That is the compounding part: tomorrow&rsquo;s Zovex starts smarter than today&rsquo;s. The automatic dream is local and private (no network). <strong>Dream deeper</strong> optionally sends recent chats to your active AI engine for a richer reflection — only when you tap it.</p>
+            <div class="agent-actions">
+              <button class="btn-primary" id="dreamNowBtn" type="button" style="min-height:42px;border-radius:999px;padding:0 20px">Dream now</button>
+              <button class="btn-secondary" id="deepDreamBtn" type="button">Dream deeper with AI</button>
+            </div>
+            <div class="agent-status" id="evolutionStatus" role="status">Evolution idle.</div>
+          </div>
+
+          <div class="card">
+            <h3>Lessons learned <span class="tag">Memory block</span></h3>
+            <p>Working agreements Zovex has learned about working with <em>you</em> — injected into every reply alongside your soul and memories. Dreams add to this block; you can teach or prune it any time.</p>
+            <div class="agent-row">
+              <input class="agent-input" id="lessonInput" type="text" placeholder="e.g. Keep code answers short, then explain" aria-label="New lesson" autocomplete="off">
+              <button class="btn-primary" id="addLessonBtn" type="button">Add</button>
+            </div>
+            <div class="agent-list" id="lessonList"></div>
+          </div>
+
+          <div class="card">
+            <h3>Skills Zovex built <span class="tag">Skill</span></h3>
+            <p>Reusable know-how, Hermes-style: when Zovex finds a good way to do something for you, it becomes a skill it can reuse — and skills get stronger with use. Teach one yourself, or let dreaming create them.</p>
+            <div class="agent-field">
+              <input class="agent-input" id="skillNameInput" type="text" placeholder="Skill name — e.g. Summarize anything" aria-label="Skill name" autocomplete="off">
+            </div>
+            <div class="agent-field">
+              <textarea class="agent-textarea" id="skillInstructionsInput" rows="3" placeholder="How to do it — e.g. Lead with the outcome in one line, then max 5 sharp bullets, then next actions." aria-label="Skill instructions"></textarea>
+            </div>
+            <div class="agent-actions">
+              <button class="btn-primary" id="saveSkillBtn" type="button" style="min-height:42px;border-radius:999px;padding:0 20px">Teach skill</button>
+            </div>
+            <div class="agent-list" id="skillList"></div>
+          </div>
+
+          <div class="card">
+            <h3>Archival memory <span class="tag">Search</span></h3>
+            <p>Everything you have ever told Zovex, searchable in one tap. Open any result to jump back into that conversation.</p>
+            <div class="agent-row">
+              <input class="agent-input" id="archivalQuery" type="search" placeholder="Search your past chats…" aria-label="Search past chats" autocomplete="off">
+              <button class="btn-primary" id="archivalSearchBtn" type="button">Search</button>
+            </div>
+            <div class="agent-list" id="archivalResults"></div>
+          </div>
+
+          <div class="card">
+            <h3>Growth log</h3>
+            <p style="margin-bottom:4px">The record of Zovex getting better with you — dreams, lessons and skills, day by day.</p>
+            <div class="agent-report" id="growthLog" role="status">No growth yet. Run a dream and the log begins.</div>
+          </div>
+        </div>
+
         <!-- Section C — AI Brain Connection -->
         <div class="section">
           <div class="section-head">
@@ -2485,6 +2544,7 @@
     renderAgentRoutines();
     renderReminders();
     renderSoulInput();
+    renderEvolution();
     geminiKeyInput.value = apiKeys.gemini || "";
     groqKeyInput.value = apiKeys.groq || "";
     updateEngineStatus();
@@ -2731,6 +2791,491 @@
     });
   });
   renderSoulInput();
+
+  /* ================= Evolution: memory blocks, skills, daily dreaming ================= */
+  var EVOLUTION_LESSONS_KEY = "vexia_zovex_lessons";
+  var EVOLUTION_SKILLS_KEY = "vexia_zovex_skills";
+  var EVOLUTION_LOG_KEY = "vexia_zovex_growth_log";
+  var EVOLUTION_LAST_DREAM_KEY = "vexia_zovex_last_dream";
+  var EVOLUTION_SINCE_KEY = "vexia_zovex_evolution_since";
+  var agentLessons = loadJSON(EVOLUTION_LESSONS_KEY, []);
+  if(!Array.isArray(agentLessons)) agentLessons = [];
+  agentLessons = agentLessons.filter(function(x){ return x && typeof x.text === "string" && x.text.trim(); });
+  var agentSkills = loadJSON(EVOLUTION_SKILLS_KEY, []);
+  if(!Array.isArray(agentSkills)) agentSkills = [];
+  agentSkills = agentSkills.filter(function(x){ return x && x.name && x.instructions; });
+  var growthLogEntries = loadJSON(EVOLUTION_LOG_KEY, []);
+  if(!Array.isArray(growthLogEntries)) growthLogEntries = [];
+  var lastDreamInfo = loadJSON(EVOLUTION_LAST_DREAM_KEY, null);
+  if(!lastDreamInfo || !lastDreamInfo.date) lastDreamInfo = null;
+  var evolutionSince = null;
+  try{ evolutionSince = localStorage.getItem(EVOLUTION_SINCE_KEY); }catch(e){}
+  function evolutionDateKey(d){
+    d = d || new Date();
+    var mm = String(d.getMonth() + 1); if(mm.length < 2) mm = "0" + mm;
+    var dd = String(d.getDate()); if(dd.length < 2) dd = "0" + dd;
+    return d.getFullYear() + "-" + mm + "-" + dd;
+  }
+  if(!evolutionSince || !/^\d{4}-\d{2}-\d{2}$/.test(evolutionSince)){
+    evolutionSince = evolutionDateKey();
+    try{ localStorage.setItem(EVOLUTION_SINCE_KEY, evolutionSince); }catch(e){}
+  }
+  function saveAgentLessons(){ saveJSON(EVOLUTION_LESSONS_KEY, agentLessons); }
+  function saveAgentSkills(){ saveJSON(EVOLUTION_SKILLS_KEY, agentSkills); }
+  function saveGrowthLog(){ saveJSON(EVOLUTION_LOG_KEY, growthLogEntries.slice(-120)); }
+  function saveLastDream(){
+    lastDreamInfo = { date: evolutionDateKey(), ts: Date.now() };
+    saveJSON(EVOLUTION_LAST_DREAM_KEY, lastDreamInfo);
+  }
+  function evolutionNorm(t){ return String(t || "").toLowerCase().replace(/\s+/g, " ").trim(); }
+  function setEvolutionStatus(msg){
+    var el = $("evolutionStatus");
+    if(el) el.textContent = msg;
+  }
+  function lessonsPromptText(){
+    if(!agentLessons.length) return "(No lessons yet \u2014 daily dreaming will grow this block from real conversations.)";
+    return agentLessons.slice(-30).map(function(x){ return "- " + x.text; }).join("\n");
+  }
+  function skillsPromptText(){
+    if(!agentSkills.length) return "(No skills yet \u2014 Zovex will create skills from repeated wins, and you can teach skills in Settings \u2192 Evolution.)";
+    return agentSkills.slice(-12).map(function(x){
+      return "- " + x.name + ": " + x.instructions + ((x.uses || 0) > 0 ? " (used " + x.uses + "\u00D7)" : "");
+    }).join("\n");
+  }
+  function addLesson(text, source){
+    var clean = String(text || "").replace(/\s+/g, " ").trim().slice(0, 220);
+    if(clean.length < 8) return false;
+    var norm = evolutionNorm(clean);
+    for(var i = 0; i < agentLessons.length; i++){
+      if(evolutionNorm(agentLessons[i].text) === norm) return false;
+    }
+    agentLessons.push({ text: clean, src: source || "dream", ts: Date.now() });
+    if(agentLessons.length > 80) agentLessons.splice(0, agentLessons.length - 80);
+    return true;
+  }
+  function findSkill(name){
+    var norm = evolutionNorm(name);
+    for(var i = 0; i < agentSkills.length; i++){
+      if(evolutionNorm(agentSkills[i].name) === norm) return agentSkills[i];
+    }
+    return null;
+  }
+  function addSkill(name, instructions){
+    var cleanName = String(name || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    var cleanInst = String(instructions || "").replace(/\s+/g, " ").trim().slice(0, 420);
+    if(!cleanName || !cleanInst) return false;
+    if(findSkill(cleanName)) return false;
+    agentSkills.push({ name: cleanName, instructions: cleanInst, uses: 0, createdAt: Date.now(), updatedAt: Date.now() });
+    if(agentSkills.length > 30) agentSkills.splice(0, agentSkills.length - 30);
+    return true;
+  }
+  function logGrowth(kind, text){
+    growthLogEntries.push({ date: evolutionDateKey(), kind: kind || "growth", text: String(text || "").trim().slice(0, 260), ts: Date.now() });
+    if(growthLogEntries.length > 120) growthLogEntries = growthLogEntries.slice(-120);
+    saveGrowthLog();
+  }
+  function recentUserMessages(limit){
+    var out = [];
+    chats.forEach(function(chat){
+      (chat.messages || []).forEach(function(m){
+        if(m.role === "user" && typeof m.content === "string" && m.content.trim()){
+          out.push({ text: m.content, ts: m.ts || chat.updatedAt || chat.createdAt || 0 });
+        }
+      });
+    });
+    out.sort(function(a, b){ return b.ts - a.ts; });
+    return out.slice(0, limit || 80);
+  }
+  function bumpSkillUsesForChat(chat){
+    if(!chat || !agentSkills.length) return;
+    var lastUserText = "";
+    for(var i = chat.messages.length - 1; i >= 0; i--){
+      if(chat.messages[i].role === "user"){ lastUserText = chat.messages[i].content || ""; break; }
+    }
+    if(!lastUserText) return;
+    var hay = evolutionNorm(lastUserText);
+    var changed = false;
+    agentSkills.forEach(function(sk){
+      if(evolutionNorm(sk.name) && hay.indexOf(evolutionNorm(sk.name)) >= 0){
+        sk.uses = (sk.uses || 0) + 1;
+        sk.updatedAt = Date.now();
+        changed = true;
+      }
+    });
+    if(changed){ saveAgentSkills(); renderAgentSkills(); }
+  }
+
+  /* ----- Daily dream (local reflection) ----- */
+  var EVOLUTION_BUCKETS = [
+    { id: "summarize", label: "summaries", re: /summar(y|ize|ise)|\btldr\b|recap/i,
+      skill: "Summarize anything", inst: "Lead with the outcome in one line, then max 5 sharp bullets, then next actions. No filler intro." },
+    { id: "code", label: "code and building", re: /\b(code|build|fix|debug|function|script|bug)\b/i,
+      skill: "Build and fix code", inst: "Give the smallest runnable version first, then explain only the decisions that matter." },
+    { id: "plan", label: "plans", re: /\b(plan|roadmap|schedule|organize|steps|timeline)\b/i,
+      skill: "Make a plan", inst: "Timeline first, one owner/next action per step, risks last." },
+    { id: "image", label: "image work", re: /\b(image|photo|picture|screenshot|poster|draw)\b/i,
+      skill: "Image tasks", inst: "Refer to visible details specifically when an image is attached; if none is attached, ask once, briefly." },
+    { id: "write", label: "writing and drafting", re: /\b(write|draft|rewrite|essay|email)\b/i,
+      skill: "Draft writing", inst: "Match the requested format exactly, keep the voice warm and direct, add one alternate phrasing only if helpful." },
+    { id: "learn", label: "learning and explanations", re: /\b(explain|teach me|learn|understand|eli5)\b/i,
+      skill: "Explain simply", inst: "Simple version first in two sentences, then the deeper mechanism only as deep as asked." }
+  ];
+  function runLocalDream(manual){
+    var today = evolutionDateKey();
+    if(!manual && lastDreamInfo && lastDreamInfo.date === today){
+      return { skipped: true };
+    }
+    var sinceTs = lastDreamInfo && lastDreamInfo.ts ? lastDreamInfo.ts : 0;
+    var windowMsgs = recentUserMessages(80).filter(function(m){ return !sinceTs || m.ts >= sinceTs; });
+    if(!windowMsgs.length){
+      saveLastDream();
+      renderEvolution();
+      if(manual) setEvolutionStatus("Nothing new to dream from yet \u2014 teach Zovex something first.");
+      return { lessons: 0, skills: 0, messages: 0 };
+    }
+    var lessonsAdded = 0, skillsAdded = 0;
+    /* Steering corrections become working agreements. */
+    var correctionCount = 0;
+    for(var i = 0; i < windowMsgs.length && correctionCount < 3; i++){
+      var ct = windowMsgs[i].text;
+      if(/(\bno,?\s+(i meant|not that)\b|\bdon'?t\b|\bdo not\b|\bstop\b|too long|shorter|shorten|less verbose|not like that)/i.test(ct)){
+        if(addLesson("Steering to remember: \u201C" + ct.replace(/\s+/g, " ").trim().slice(0, 130) + "\u201D \u2014 apply it without being asked again.", "dream")) lessonsAdded++;
+        correctionCount++;
+      }
+    }
+    /* Preferences already in the vault distilled into working practice. */
+    memories.forEach(function(mem){
+      if(/\b(prefers|likes|loves|favorite|favourite)\b/i.test(mem) && !/name is/i.test(mem)){
+        if(addLesson("Preference in practice: " + mem, "vault")) lessonsAdded++;
+      }
+    });
+    /* Repeated request shapes become lessons + reusable skills. */
+    EVOLUTION_BUCKETS.forEach(function(bucket){
+      var count = 0;
+      windowMsgs.forEach(function(m){ if(bucket.re.test(m.text)) count++; });
+      if(count >= 3){
+        if(addLesson("Pattern: you often ask for " + bucket.label + " (" + count + " recent) \u2014 anticipate the shape of a good answer.", "dream")) lessonsAdded++;
+        if(addSkill(bucket.skill, bucket.inst)) skillsAdded++;
+        else{
+          var existing = findSkill(bucket.skill);
+          if(existing){ existing.uses = (existing.uses || 0) + 1; existing.updatedAt = Date.now(); }
+        }
+      }
+    });
+    saveAgentLessons();
+    saveAgentSkills();
+    saveLastDream();
+    logGrowth("dream", "Dreamed over " + windowMsgs.length + " recent message(s): +" + lessonsAdded + " lesson(s), +" + skillsAdded + " skill(s).");
+    renderEvolution();
+    if(manual){
+      setEvolutionStatus("Dream complete: +" + lessonsAdded + " lesson(s), +" + skillsAdded + " skill(s) from " + windowMsgs.length + " recent message(s). Tomorrow starts smarter.");
+      showToast("Dream complete");
+    }
+    return { lessons: lessonsAdded, skills: skillsAdded, messages: windowMsgs.length };
+  }
+
+  /* ----- Deep dream (model-assisted reflection, manual only) ----- */
+  var deepDreaming = false;
+  async function runDeepDream(){
+    if(deepDreaming) return;
+    if(generating){ setEvolutionStatus("Zovex is busy \u2014 stop the reply, then dream."); return; }
+    var recent = [];
+    chats.forEach(function(chat){
+      (chat.messages || []).forEach(function(m){
+        if(typeof m.content === "string" && m.content.trim()){
+          recent.push({ role: m.role, content: m.content.slice(0, 280), ts: m.ts || chat.updatedAt || 0 });
+        }
+      });
+    });
+    recent.sort(function(a, b){ return b.ts - a.ts; });
+    recent = recent.slice(0, 40).reverse();
+    if(!recent.length){ setEvolutionStatus("Nothing to dream from yet."); return; }
+    deepDreaming = true;
+    var btn = $("deepDreamBtn");
+    if(btn) btn.textContent = "Dreaming\u2026";
+    setEvolutionStatus("Dreaming deeper with your AI engine \u2014 reflecting on recent chats\u2026");
+    var transcript = recent.map(function(m){
+      return (m.role === "user" ? "User" : "Zovex") + ": " + m.content;
+    }).join("\n").slice(0, 7000);
+    var messages = [
+      { role: "system", content: [
+        "You are Zovex doing overnight reflection (sleep-time learning) about the person you serve.",
+        "Read the recent conversation and distill durable, specific improvements. Output ONLY lines in these exact forms, nothing else:",
+        "LESSON: <one specific working agreement, max 18 words>",
+        "SKILL: <skill name> | <one-sentence reusable instruction>",
+        "SOULNOTE: <one insight about who this person is becoming>",
+        "Max 8 LESSON lines, max 3 SKILL lines, max 3 SOULNOTE lines. No markdown lists, no preamble, no advice to the user."
+      ].join("\n") },
+      { role: "user", content: "Recent conversation:\n" + transcript + "\n\nExisting lessons:\n" + lessonsPromptText() + "\n\nExisting skills:\n" + skillsPromptText() }
+    ];
+    var full = "";
+    try{
+      full = await fetchAI(messages, undefined);
+    }catch(e){
+      deepDreaming = false;
+      if(btn) btn.textContent = "Dream deeper with AI";
+      setEvolutionStatus("AI engine unreachable for deep dream \u2014 running local reflection instead.");
+      runLocalDream(true);
+      return;
+    }
+    deepDreaming = false;
+    if(btn) btn.textContent = "Dream deeper with AI";
+    var lessonsAdded = 0, skillsAdded = 0;
+    String(full || "").split("\n").forEach(function(line){
+      var clean = line.trim().replace(/^[-*\u2022]\s*/, "");
+      var m;
+      if((m = clean.match(/^LESSON\s*:\s*(.+)$/i))){
+        if(lessonsAdded < 8 && addLesson(m[1], "deep-dream")) lessonsAdded++;
+      }else if((m = clean.match(/^SKILL\s*:\s*(.+)$/i))){
+        var body = m[1];
+        var parts = body.split("|");
+        var sName = parts[0].trim().slice(0, 60);
+        var sInst = (parts[1] || "").trim();
+        if(!sInst){
+          var words = sName.split(/\s+/);
+          sName = words.slice(0, 4).join(" ");
+          sInst = body;
+        }
+        if(skillsAdded < 3 && addSkill(sName, sInst)) skillsAdded++;
+      }else if((m = clean.match(/^SOULNOTE\s*:\s*(.+)$/i))){
+        if(lessonsAdded < 8 && addLesson("Soul note: " + m[1], "deep-dream")) lessonsAdded++;
+      }
+    });
+    saveAgentLessons();
+    saveAgentSkills();
+    saveLastDream();
+    logGrowth("deep-dream", "Deep dream with AI: +" + lessonsAdded + " lesson(s), +" + skillsAdded + " skill(s).");
+    renderEvolution();
+    setEvolutionStatus("Deep dream complete: +" + lessonsAdded + " lesson(s), +" + skillsAdded + " skill(s). These now shape every reply.");
+    showToast("Deep dream complete");
+  }
+
+  /* ----- Evolution UI rendering ----- */
+  function evolutionDays(){
+    var a = String(evolutionSince || evolutionDateKey()).split("-").map(Number);
+    var b = evolutionDateKey().split("-").map(Number);
+    var ms = Date.UTC(b[0], b[1] - 1, b[2]) - Date.UTC(a[0], a[1] - 1, a[2]);
+    return Math.max(1, Math.floor(ms / 86400000) + 1);
+  }
+  function renderAgentLessons(){
+    var list = $("lessonList");
+    if(!list) return;
+    list.innerHTML = "";
+    if(!agentLessons.length){
+      var empty = document.createElement("div");
+      empty.className = "agent-empty";
+      empty.textContent = "No lessons yet. Dreaming \u2014 and your corrections \u2014 will grow this block.";
+      list.appendChild(empty);
+      return;
+    }
+    agentLessons.slice().reverse().forEach(function(lesson){
+      var item = document.createElement("div");
+      item.className = "agent-item";
+      var main = document.createElement("div");
+      main.className = "agent-item-main";
+      var title = document.createElement("div");
+      title.className = "agent-item-title";
+      title.textContent = lesson.text;
+      var meta = document.createElement("div");
+      meta.className = "agent-item-meta";
+      meta.textContent = "Learned via " + (lesson.src || "dream");
+      main.appendChild(title);
+      main.appendChild(meta);
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "memory-del";
+      delBtn.setAttribute("aria-label", "Delete lesson");
+      delBtn.innerHTML = "&times;";
+      delBtn.addEventListener("click", function(){
+        agentLessons = agentLessons.filter(function(x){ return x !== lesson; });
+        saveAgentLessons();
+        renderAgentLessons();
+        showToast("Lesson removed");
+      });
+      item.appendChild(main);
+      item.appendChild(delBtn);
+      list.appendChild(item);
+    });
+  }
+  function renderAgentSkills(){
+    var list = $("skillList");
+    if(!list) return;
+    list.innerHTML = "";
+    if(!agentSkills.length){
+      var empty = document.createElement("div");
+      empty.className = "agent-empty";
+      empty.textContent = "No skills yet. Teach one below, or let dreaming turn repeated wins into skills.";
+      list.appendChild(empty);
+      return;
+    }
+    agentSkills.slice().reverse().forEach(function(sk){
+      var item = document.createElement("div");
+      item.className = "agent-item";
+      var main = document.createElement("div");
+      main.className = "agent-item-main";
+      var title = document.createElement("div");
+      title.className = "agent-item-title";
+      title.textContent = sk.name;
+      var meta = document.createElement("div");
+      meta.className = "agent-item-meta";
+      meta.textContent = sk.instructions + " \u00B7 used " + (sk.uses || 0) + "\u00D7";
+      main.appendChild(title);
+      main.appendChild(meta);
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "memory-del";
+      delBtn.setAttribute("aria-label", "Delete skill: " + sk.name);
+      delBtn.innerHTML = "&times;";
+      delBtn.addEventListener("click", function(){
+        agentSkills = agentSkills.filter(function(x){ return x !== sk; });
+        saveAgentSkills();
+        renderAgentSkills();
+        showToast("Skill removed");
+      });
+      item.appendChild(main);
+      item.appendChild(delBtn);
+      list.appendChild(item);
+    });
+  }
+  function renderGrowthLog(){
+    var el = $("growthLog");
+    if(!el) return;
+    if(!growthLogEntries.length){
+      el.textContent = "No growth yet. Run a dream and the log begins.";
+      return;
+    }
+    el.textContent = growthLogEntries.slice().reverse().map(function(e){
+      return e.date + " \u00B7 " + e.text;
+    }).join("\n");
+  }
+  function renderEvolution(){
+    var stats = evolutionDays() + (evolutionDays() === 1 ? " day" : " days") + " evolving \u00B7 " +
+      memories.length + " memories \u00B7 " + agentLessons.length + " lessons \u00B7 " +
+      agentSkills.length + " skills \u00B7 " + chats.length + " chats \u00B7 last dream: " +
+      (lastDreamInfo ? lastDreamInfo.date : "never");
+    setEvolutionStatus(stats);
+    renderAgentLessons();
+    renderAgentSkills();
+    renderGrowthLog();
+  }
+
+  /* ----- Archival memory search ----- */
+  function runArchivalSearch(){
+    var qEl = $("archivalQuery");
+    var q = qEl ? qEl.value.trim().toLowerCase() : "";
+    var list = $("archivalResults");
+    if(!list) return;
+    list.innerHTML = "";
+    if(!q){
+      var empty0 = document.createElement("div");
+      empty0.className = "agent-empty";
+      empty0.textContent = "Type a word or name to search everything you have ever told Zovex.";
+      list.appendChild(empty0);
+      return;
+    }
+    var results = [];
+    chats.forEach(function(chat){
+      (chat.messages || []).forEach(function(m){
+        if(typeof m.content === "string" && m.content.toLowerCase().indexOf(q) >= 0){
+          results.push({ chat: chat, msg: m });
+        }
+      });
+    });
+    results.sort(function(a, b){ return ((b.msg.ts || 0) - (a.msg.ts || 0)); });
+    results = results.slice(0, 12);
+    if(!results.length){
+      var empty = document.createElement("div");
+      empty.className = "agent-empty";
+      empty.textContent = "Nothing found for \u201C" + q + "\u201D yet.";
+      list.appendChild(empty);
+      return;
+    }
+    results.forEach(function(r){
+      var item = document.createElement("div");
+      item.className = "agent-item";
+      var main = document.createElement("div");
+      main.className = "agent-item-main";
+      var title = document.createElement("div");
+      title.className = "agent-item-title";
+      title.textContent = (r.chat.title || "Conversation") + " \u00B7 " + (r.msg.role === "user" ? "You" : "Zovex");
+      var body = String(r.msg.content || "");
+      var at = body.toLowerCase().indexOf(q);
+      var snippet = body.slice(Math.max(0, at - 50), Math.max(0, at - 50) + 170).replace(/\s+/g, " ").trim();
+      var meta = document.createElement("div");
+      meta.className = "agent-item-meta";
+      meta.textContent = snippet;
+      main.appendChild(title);
+      main.appendChild(meta);
+      var openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = "btn-secondary agent-runbtn";
+      openBtn.textContent = "Open";
+      openBtn.addEventListener("click", function(){
+        activeChat = r.chat;
+        try{ localStorage.setItem(ACTIVE_KEY, activeChat.id); }catch(e){}
+        clearPendingImages();
+        closeSettings();
+        renderMessages();
+        renderChatList(chatSearch.value);
+        scrollFeed();
+      });
+      item.appendChild(main);
+      item.appendChild(openBtn);
+      list.appendChild(item);
+    });
+  }
+
+  /* ----- Bind Evolution UI + daily auto-dream ----- */
+  var dreamNowBtn = $("dreamNowBtn"), deepDreamBtn = $("deepDreamBtn");
+  if(dreamNowBtn) dreamNowBtn.addEventListener("click", function(){ runLocalDream(true); });
+  if(deepDreamBtn) deepDreamBtn.addEventListener("click", function(){ runDeepDream(); });
+  var addLessonBtn = $("addLessonBtn"), lessonInput = $("lessonInput");
+  if(addLessonBtn) addLessonBtn.addEventListener("click", function(){
+    var v = lessonInput ? lessonInput.value.trim() : "";
+    if(!v){ showToast("Write a lesson first"); return; }
+    if(addLesson(v, "you")){
+      saveAgentLessons();
+      renderAgentLessons();
+      if(lessonInput) lessonInput.value = "";
+      showToast("Lesson added");
+    }else showToast("That lesson is already in the block");
+  });
+  if(lessonInput) lessonInput.addEventListener("keydown", function(e){
+    if(e.key === "Enter"){ e.preventDefault(); if(addLessonBtn) addLessonBtn.click(); }
+  });
+  var saveSkillBtn = $("saveSkillBtn");
+  if(saveSkillBtn) saveSkillBtn.addEventListener("click", function(){
+    var nameEl = $("skillNameInput"), instEl = $("skillInstructionsInput");
+    var name = nameEl ? nameEl.value.trim() : "";
+    var inst = instEl ? instEl.value.trim() : "";
+    if(!name || !inst){ showToast("Give the skill a name and instructions"); return; }
+    var existing = findSkill(name);
+    if(existing){
+      existing.instructions = inst.slice(0, 420);
+      existing.updatedAt = Date.now();
+      saveAgentSkills();
+      renderAgentSkills();
+      showToast("Skill refined");
+    }else if(addSkill(name, inst)){
+      saveAgentSkills();
+      renderAgentSkills();
+      showToast("Skill learned");
+    }
+    if(nameEl) nameEl.value = "";
+    if(instEl) instEl.value = "";
+  });
+  var archivalSearchBtn = $("archivalSearchBtn"), archivalQueryEl = $("archivalQuery");
+  if(archivalSearchBtn) archivalSearchBtn.addEventListener("click", runArchivalSearch);
+  if(archivalQueryEl) archivalQueryEl.addEventListener("keydown", function(e){
+    if(e.key === "Enter"){ e.preventDefault(); runArchivalSearch(); }
+  });
+  renderEvolution();
+  var autoDreamResult = runLocalDream(false);
+  if(autoDreamResult && !autoDreamResult.skipped && (autoDreamResult.lessons > 0 || autoDreamResult.skills > 0)){
+    setTimeout(function(){
+      showToast("Zovex dreamed overnight: +" + autoDreamResult.lessons + " lesson(s), +" + autoDreamResult.skills + " skill(s)");
+    }, 6000);
+  }
 
   /* ================= API key inputs ================= */
   function updateEngineStatus(){
@@ -3282,6 +3827,8 @@
       "LIVING MEMORY VAULT (persistent facts you must always remember and use naturally):",
       memText,
       "SOUL (your personality with this person \u2014 embody this on every reply; be the friend described here, using what you know about them naturally, never robotically):\n" + soulText.slice(0, 9000),
+      "MEMORY BLOCK \u2014 lessons learned about working with this person (apply naturally, never recite mechanically):\n" + lessonsPromptText(),
+      "SKILLS Zovex built from experience (reuse when relevant, keep improving them):\n" + skillsPromptText(),
       "VISION: User messages may include attached images. When images are present, inspect what is actually visible and answer about the image itself (objects, text, layout, condition). If the image is unclear, cropped or ambiguous, say what you can and cannot make out instead of inventing details.",
       "EXPERIMENTAL AGENT: Zovex Settings \u2192 Experimental contains on-device tools (device self-check, voice read/dictate, web launchers, saved routines, reminders, mini-apps). Zovex cannot yet control other Android apps \u2014 never claim you tapped, typed in, or opened another app unless a tool result in this conversation explicitly says so.",
       "INTERACTIVE UI (optional): When an answer works better as a tool the user can touch \u2014 a plan, budget split, comparison, quiz, countdown or chart \u2014 you may end your reply with ONE fenced block tagged zui: one component per line, nesting by 2-space indent. Components: Title(\"..\"), Text(\"..\"), Caption(\"..\"), Badge(\"..\"), Divider(), Spacer(), Row(), Col(), Card(), List() containing Text(\".\") items, Quote(\"..\"), Button(\"label\", \"prompt sent on tap\"), Copy(\"text\"), Slider($var, min, max, default, \"Label\"), SegmentedControl($var, [\"A\",\"B\"]), Input($var, \"placeholder\"), Progress($var), Timer(seconds, \"label\"), Flashcard(\"front\", \"back\"), Celebration(), Image(\"https://..\", \"caption\"), Table(headers=[\"..\"], rows=[[\"..\"]]), Chart(\"bar|line|pie|donut\", labels=[\"..\"], values=[..]). Inputs bind live $variables: reference them in strings as $var and in chart values as $var or $var/2. Keep the block under 25 lines. Otherwise answer in plain markdown as usual. Example:\n```zui\nTitle(\"Budget split\")\nSlider($total, 10, 500, 200, \"Total $total\")\nChart(\"bar\", labels=[\"Fun\", \"Food\", \"Gear\"], values=[$total/2, $total/3, $total/6])\nCelebration()\n```"
@@ -3633,6 +4180,7 @@
       return out;
     });
     var messages = [{ role: "system", content: buildSystemPrompt() }].concat(history);
+    bumpSkillUsesForChat(chat);
 
     var full = "";
     try{
