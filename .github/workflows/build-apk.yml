@@ -41,8 +41,71 @@ jobs:
           sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
 
       - name: Decode Release Keystore
+        env:
+          VEXIA_KEYSTORE_BASE64: ${{ secrets.VEXIA_KEYSTORE_BASE64 }}
+          VEXIA_KEYSTORE_PASS: ${{ secrets.VEXIA_KEYSTORE_PASS }}
+          VEXIA_KEY_ALIAS: ${{ secrets.VEXIA_KEY_ALIAS }}
+          VEXIA_KEY_PASS: ${{ secrets.VEXIA_KEY_PASS }}
         run: |
-          echo "${{ secrets.VEXIA_KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
+          set -euo pipefail
+
+          # Fail fast with a clear message instead of letting Gradle die inside
+          # the ASN.1 parser ("Tag number over 30") on an empty/garbled store.
+          missing=""
+          if [ -z "${VEXIA_KEYSTORE_BASE64:-}" ]; then missing="$missing VEXIA_KEYSTORE_BASE64"; fi
+          if [ -z "${VEXIA_KEYSTORE_PASS:-}" ]; then missing="$missing VEXIA_KEYSTORE_PASS"; fi
+          if [ -z "${VEXIA_KEY_ALIAS:-}" ]; then missing="$missing VEXIA_KEY_ALIAS"; fi
+          if [ -z "${VEXIA_KEY_PASS:-}" ]; then missing="$missing VEXIA_KEY_PASS"; fi
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required Actions secret(s):$missing. Set all four signing secrets (base64 of the binary keystore, store password, alias, key password)."
+            exit 1
+          fi
+
+          printf '%s' "$VEXIA_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+
+          # A doubly-encoded secret decodes to ASCII base64 text, which the
+          # ASN.1 parser also rejects with "Tag number over 30". Unwrap it.
+          attempt=0
+          while [ "$attempt" -lt 2 ] && grep -qI '' android/app/release.keystore; do
+            attempt=$((attempt + 1))
+            tr -d ' \t\r\n' < android/app/release.keystore > /tmp/vexia-ks.b64
+            if ! grep -Eq '^[A-Za-z0-9+/]+={0,2}$' /tmp/vexia-ks.b64; then
+              echo "::error::Decoded VEXIA_KEYSTORE_BASE64 is text (PEM?), not a binary JKS/PKCS12 keystore. Encode the binary file exactly once: base64 -w 0 release.keystore"
+              exit 1
+            fi
+            base64 -d /tmp/vexia-ks.b64 > /tmp/vexia-ks.bin
+            mv /tmp/vexia-ks.bin android/app/release.keystore
+          done
+
+          size=$(wc -c < android/app/release.keystore)
+          if [ "$size" -eq 0 ]; then
+            echo "::error::Decoded release.keystore is empty. VEXIA_KEYSTORE_BASE64 must be the base64 encoding of the binary keystore file."
+            exit 1
+          fi
+
+          # JKS starts FE ED FE ED; PKCS12 is DER (30 ...). Java 17 defaults to
+          # PKCS12, so a JKS store must declare its type explicitly or AGP's
+          # ASN.1 parser reads tag 254 and fails: "Tag number over 30 is not supported".
+          magic=$(head -c 4 android/app/release.keystore | od -An -tx1 | tr -d ' \n')
+          case "$magic" in
+            feedfeed) store_type="JKS" ;;
+            cececece) store_type="JCEKS" ;;
+            30*)      store_type="PKCS12" ;;
+            *)
+              echo "::error::release.keystore magic=$magic is neither JKS (feedfeed) nor PKCS12 (30..). Re-encode the binary keystore exactly once."
+              exit 1
+              ;;
+          esac
+          echo "Release keystore: $size bytes, magic=$magic, type=$store_type"
+          echo "VEXIA_STORE_TYPE=$store_type" >> "$GITHUB_ENV"
+
+          # Verify store password + alias now, with keytool's clear wording.
+          if ! keytool -list -keystore android/app/release.keystore -storetype "$store_type" -storepass "$VEXIA_KEYSTORE_PASS" -alias "$VEXIA_KEY_ALIAS" >/dev/null 2>/tmp/vexia-keytool.err; then
+            echo "::error::Keystore verification failed (wrong store password or alias?)."
+            cat /tmp/vexia-keytool.err
+            exit 1
+          fi
+          echo "Keystore verified: type=$store_type, alias found."
 
       - name: Build Signed Release APK
         run: |
@@ -50,6 +113,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease \
             -Pandroid.injected.signing.store.file=$PWD/app/release.keystore \
+            -Pandroid.injected.signing.store.type=${VEXIA_STORE_TYPE} \
             -Pandroid.injected.signing.store.password=${{ secrets.VEXIA_KEYSTORE_PASS }} \
             -Pandroid.injected.signing.key.alias=${{ secrets.VEXIA_KEY_ALIAS }} \
             -Pandroid.injected.signing.key.password=${{ secrets.VEXIA_KEY_PASS }}
