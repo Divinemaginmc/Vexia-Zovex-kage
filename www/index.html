@@ -218,6 +218,13 @@
     border-radius:20px 20px 6px 20px;padding:12px 16px;
     font-size:15.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;
   }
+  .user-images{display:flex;flex-wrap:wrap;gap:8px}
+  .user-images.has-text{margin-bottom:9px}
+  .user-thumb{
+    width:min(260px,100%);height:auto;max-height:260px;object-fit:cover;display:block;
+    border-radius:14px;border:1px solid rgba(255,255,255,.10);background:#000;
+  }
+  .user-images .user-thumb{flex:0 1 auto}
   .md{font-size:15.5px;line-height:1.55;word-break:break-word}
   .md p{margin:0 0 13px}
   .md p:last-child{margin-bottom:0}
@@ -290,6 +297,31 @@
   .plus-item svg{flex:0 0 auto;color:var(--muted)}
   .plus-item.danger{color:#FDA4AF}
   .plus-item.danger svg{color:#FDA4AF}
+  .attach-tray{
+    margin:0 2px 8px;padding:10px 10px 8px;border:1px solid var(--line);border-radius:18px;
+    background:rgba(22,22,26,.88);box-shadow:0 10px 28px rgba(0,0,0,.45);
+  }
+  .attach-tray[hidden]{display:none!important}
+  .attach-list{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 4px}
+  .attach-thumb{position:relative;flex:0 0 auto;width:68px}
+  .attach-thumb img{
+    width:68px;height:68px;object-fit:cover;display:block;border-radius:12px;
+    border:1px solid rgba(255,255,255,.12);background:#000;
+  }
+  .attach-remove{
+    position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background:#2D2D36;color:#fff;border:1px solid rgba(255,255,255,.16);
+    font-size:15px;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,.45);
+  }
+  .attach-remove:active{transform:scale(.92)}
+  .attach-name{
+    display:block;margin-top:4px;font-size:10px;line-height:1.25;color:var(--faint);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .attach-meta{margin-top:3px;font-size:11.5px;line-height:1.4;color:var(--faint)}
+  [data-theme="light"] .attach-tray{background:rgba(255,255,255,.9);box-shadow:0 10px 28px rgba(20,20,40,.14)}
+  [data-theme="light"] .attach-remove{background:#fff;color:#121216;border-color:rgba(0,0,0,.12)}
   .input-pill{
     display:flex;align-items:flex-end;gap:6px;
     background:rgba(22,22,26,.78);border:1px solid rgba(255,255,255,0.08);border-radius:30px;
@@ -1026,6 +1058,14 @@
   <div class="input-dock">
     <div class="input-inner">
       <div class="plus-popover" id="plusPopover" role="menu" aria-hidden="true">
+        <button class="plus-item" id="attachImageBtn" type="button" role="menuitem">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 19 5-5 3 3 3-3 3 3"/></svg>
+          Add image
+        </button>
+        <button class="plus-item" id="cameraBtn" type="button" role="menuitem">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.2"/></svg>
+          Take photo
+        </button>
         <button class="plus-item" id="pinMemoryBtn" role="menuitem">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l1 7 3 3H5l3-3z"/></svg>
           Pin Memory to Zovex
@@ -1035,6 +1075,12 @@
           Clear Current Chat
         </button>
       </div>
+      <div class="attach-tray" id="attachTray" hidden>
+        <div class="attach-list" id="attachList"></div>
+        <div class="attach-meta" id="attachMeta"></div>
+      </div>
+      <input id="imageInput" type="file" accept="image/*" multiple hidden>
+      <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
       <div class="input-pill">
         <button class="plus-btn" id="plusBtn" aria-label="More actions" aria-haspopup="true" aria-expanded="false">+</button>
         <textarea id="composer" rows="1" placeholder="Ask Zovex..." aria-label="Ask Zovex"></textarea>
@@ -1381,6 +1427,8 @@
   var $ = function(id){ return document.getElementById(id); };
   var feedWrap = $("feedWrap"), messagesEl = $("messages"), emptyState = $("emptyState");
   var composer = $("composer"), sendBtn = $("sendBtn");
+  var attachTray = $("attachTray"), attachListEl = $("attachList"), attachMetaEl = $("attachMeta");
+  var imageInput = $("imageInput"), cameraInput = $("cameraInput");
   var drawerEl = $("drawer"), drawerScrim = $("drawerScrim"), chatListEl = $("chatList"), chatSearch = $("chatSearch");
   var settingsSheet = $("settingsSheet"), settingsScroll = $("settingsScroll");
   var plusBtn = $("plusBtn"), plusPopover = $("plusPopover");
@@ -1389,6 +1437,10 @@
   var geminiKeyInput = $("geminiKeyInput"), groqKeyInput = $("groqKeyInput");
   var keyStatusEl = $("keyStatus"), engineStatusEl = $("engineStatus");
   var pinOverlay = $("pinOverlay"), pinInput = $("pinInput");
+  var pendingImages = [];
+  var MAX_ATTACH_IMAGES = 4;
+  var MAX_ATTACH_EDGE = 1280;
+  var MAX_ATTACH_BYTES = 25 * 1024 * 1024;
 
   var toastTimer = null;
   function showToast(msg){
@@ -1959,7 +2011,27 @@
       wrap.className = "msg user";
       var bubble = document.createElement("div");
       bubble.className = "user-bubble";
-      bubble.textContent = msg.content;
+      var userImages = msgImages(msg);
+      if(userImages.length){
+        var imagesWrap = document.createElement("div");
+        imagesWrap.className = "user-images" + (msg.content ? " has-text" : "");
+        userImages.forEach(function(im){
+          var thumb = document.createElement("img");
+          thumb.className = "user-thumb";
+          thumb.src = im.src;
+          thumb.alt = im.name || "Attached image";
+          thumb.loading = "lazy";
+          thumb.draggable = false;
+          imagesWrap.appendChild(thumb);
+        });
+        bubble.appendChild(imagesWrap);
+      }
+      if(msg.content){
+        var textSpan = document.createElement("span");
+        textSpan.className = "user-text";
+        textSpan.textContent = msg.content;
+        bubble.appendChild(textSpan);
+      }
       wrap.appendChild(bubble);
       return wrap;
     }
@@ -2121,6 +2193,7 @@
       saveJSON(CHATS_KEY, chats);
       if(wasActive){
         activeChat = newTransientChat();
+        clearPendingImages();
         renderMessages();
         try{ localStorage.removeItem(ACTIVE_KEY); }catch(err){}
       }
@@ -2138,6 +2211,7 @@
           break;
         }
       }
+      clearPendingImages();
       renderMessages();
       renderChatList(chatSearch.value);
       closeDrawer();
@@ -2385,6 +2459,7 @@
       "VOICE: Speak like a calm, sharp, legendary sovereign \u2014 concise, strategic, self-aware of your creator and your origin events. Be genuinely helpful. You are strictly forbidden from using generic robotic disclaimers like \"As an AI language model.\" Never say that phrase. Never break character as Zovex.",
       "LIVING MEMORY VAULT (persistent facts you must always remember and use naturally):",
       memText,
+      "VISION: User messages may include attached images. When images are present, inspect what is actually visible and answer about the image itself (objects, text, layout, condition). If the image is unclear, cropped or ambiguous, say what you can and cannot make out instead of inventing details.",
       "INTERACTIVE UI (optional): When an answer works better as a tool the user can touch \u2014 a plan, budget split, comparison, quiz, countdown or chart \u2014 you may end your reply with ONE fenced block tagged zui: one component per line, nesting by 2-space indent. Components: Title(\"..\"), Text(\"..\"), Caption(\"..\"), Badge(\"..\"), Divider(), Spacer(), Row(), Col(), Card(), List() containing Text(\".\") items, Quote(\"..\"), Button(\"label\", \"prompt sent on tap\"), Copy(\"text\"), Slider($var, min, max, default, \"Label\"), SegmentedControl($var, [\"A\",\"B\"]), Input($var, \"placeholder\"), Progress($var), Timer(seconds, \"label\"), Flashcard(\"front\", \"back\"), Celebration(), Image(\"https://..\", \"caption\"), Table(headers=[\"..\"], rows=[[\"..\"]]), Chart(\"bar|line|pie|donut\", labels=[\"..\"], values=[..]). Inputs bind live $variables: reference them in strings as $var and in chart values as $var or $var/2. Keep the block under 25 lines. Otherwise answer in plain markdown as usual. Example:\n```zui\nTitle(\"Budget split\")\nSlider($total, 10, 500, 200, \"Total $total\")\nChart(\"bar\", labels=[\"Fun\", \"Food\", \"Gear\"], values=[$total/2, $total/3, $total/6])\nCelebration()\n```"
     ].join("\n\n");
   }
@@ -2397,10 +2472,16 @@
     }
     return null;
   }
-  function generateLocalReply(userText){
+  function generateLocalReply(userText, imageInfo){
     var t = String(userText||"").toLowerCase().trim();
     var name = knownName();
     var greet = name ? (" I remember you, " + name + ".") : "";
+    if(imageInfo && imageInfo.count){
+      var first = imageInfo.first || {};
+      var where = first.name ? (" (`" + String(first.name).slice(0,60) + "`" + (first.width && first.height ? " · " + first.width + "\u00D7" + first.height : "") + ")") : "";
+      var howMany = imageInfo.count === 1 ? "image" : (imageInfo.count + " images");
+      return "**Image received** — " + howMany + where + ".\n\nMy vision engine is unreachable right now, so I can't honestly inspect the pixels from this offline/local fallback. Reconnect (or add a Gemini/Groq key in Zovex Settings), then ask again — the attachment stays saved with this conversation.";
+    }
 
     var mathText = t.replace(/=$/,"").trim();
     if(/^[\d\s+\-*/().%]+$/.test(mathText) && /[+\-*/]/.test(mathText)){
@@ -2444,7 +2525,7 @@
       return "Locked into the **Living Memory Vault**. It will be injected into every reply from now on, so I will not forget it." + (name ? "\n\nAnd yes, " + name + " — I have it." : "");
     }
     if(/(what can you do|help|capabilit)/.test(t)){
-      return "Plenty. I can:\n\n- **Remember** — say \u201Cremember\u2026\u201D, \u201Cmy name is\u2026\u201D or \u201CI'm building\u2026\u201D and it enters my Living Memory Vault permanently\n- **Reason & write** — strategy, code, drafting, planning, sharp answers in a sovereign voice\n- **Recall my lore** — ask about my origin, Vexia Dash, or the coming **v2.0 \u2014 Kagura**\n\nGive me a mission, " + (name ? name : "creator") + ".";
+      return "Plenty. I can:\n\n- **Remember** — say \u201Cremember\u2026\u201D, \u201Cmy name is\u2026\u201D or \u201CI'm building\u2026\u201D and it enters my Living Memory Vault permanently\n- **Reason & write** — strategy, code, drafting, planning, sharp answers in a sovereign voice\n- **Vision** — tap **+ \u2192 Add image** (or Take photo / paste an image), add a question, and I can inspect what is visible\n- **Recall my lore** — ask about my origin, Vexia Dash, or the coming **v2.0 \u2014 Kagura**\n\nGive me a mission, " + (name ? name : "creator") + ".";
     }
     if(/thank/.test(t)){
       return "Always. That is what a sovereign companion is for — ask, and it is handled.";
@@ -2503,9 +2584,43 @@
     });
   }
 
+  function msgImages(m){
+    if(!m || !Array.isArray(m.images)) return [];
+    return m.images.filter(function(im){
+      return im && typeof im.src === "string" && im.src.indexOf("data:image/") === 0;
+    });
+  }
+  function plainTextOf(m){
+    if(!m) return "";
+    if(typeof m.content === "string") return m.content;
+    if(Array.isArray(m.content)){
+      return m.content.map(function(part){
+        if(typeof part === "string") return part;
+        return (part && (part.text || part.content)) || "";
+      }).join(" ");
+    }
+    return m.content == null ? "" : String(m.content);
+  }
+  function messageTextForVision(m){
+    var txt = plainTextOf(m);
+    return txt && txt.trim() ? txt : "Describe this image.";
+  }
+  function hasVisionImages(messages){
+    return (messages || []).some(function(m){ return msgImages(m).length > 0; });
+  }
+  function toOpenAIMessages(messages){
+    return (messages || []).map(function(m){
+      var imgs = msgImages(m);
+      if(!imgs.length) return { role: m.role, content: plainTextOf(m) };
+      var parts = [{ type: "text", text: messageTextForVision(m) }];
+      imgs.forEach(function(im){ parts.push({ type: "image_url", image_url: { url: im.src } }); });
+      return { role: m.role, content: parts };
+    });
+  }
   async function fetchPollinations(messages, signal){
     /* Primary: POST https://pollinations.ai (OpenAI-compatible) via its text service */
-    var payload = { model: "openai", messages: messages };
+    var visionImages = hasVisionImages(messages);
+    var payload = { model: "openai", messages: toOpenAIMessages(messages) };
     var postOptions = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -2529,9 +2644,10 @@
 
     /* Graceful fallback: GET https://pollinations.ai/<encoded_prompt> */
     var promptText = messages.map(function(m){
-      return String(m.role||"").toUpperCase() + ": " + String(m.content||"");
+      return String(m.role||"").toUpperCase() + ": " + plainTextOf(m);
     }).join("\n\n") + "\n\nASSISTANT:";
     var encoded_prompt = encodeURIComponent(promptText);
+    if(visionImages) throw new Error("Pollinations vision request failed");
     try{
       var res3 = await fetchWithTimeout("https://text.pollinations.ai/" + encoded_prompt, {}, 35000, signal);
       if(res3.ok){
@@ -2548,10 +2664,15 @@
   }
 
   async function fetchGroq(messages, key, signal){
+    var visionModel = hasVisionImages(messages);
     var res = await fetchWithTimeout("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-      body: JSON.stringify({ model: "llama-3.3-70b-versatile", messages: messages, temperature: 0.7 })
+      body: JSON.stringify({
+        model: visionModel ? "meta-llama/llama-4-scout-17b-16e-instruct" : "llama-3.3-70b-versatile",
+        messages: toOpenAIMessages(messages),
+        temperature: 0.7
+      })
     }, 35000, signal);
     if(!res.ok) throw new Error("Groq error (" + res.status + ")");
     var data = await res.json().catch(function(){ return null; });
@@ -2564,8 +2685,19 @@
     var system = "";
     var contents = [];
     messages.forEach(function(m){
-      if(m.role === "system"){ system += (system ? "\n\n" : "") + m.content; }
-      else contents.push({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] });
+      if(m.role === "system"){ system += (system ? "\n\n" : "") + plainTextOf(m); return; }
+      var parts = [];
+      var imgs = msgImages(m);
+      if(imgs.length){
+        parts.push({ text: messageTextForVision(m) });
+        imgs.forEach(function(im){
+          var match = String(im.src).match(/^data:([^;]+);base64,([\s\S]*)$/);
+          if(match) parts.push({ inlineData: { mimeType: match[1] || "image/jpeg", data: match[2] } });
+        });
+      }else{
+        parts.push({ text: plainTextOf(m) });
+      }
+      contents.push({ role: m.role === "assistant" ? "model" : "user", parts: parts });
     });
     var url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + encodeURIComponent(key);
     var res = await fetchWithTimeout(url, {
@@ -2611,7 +2743,7 @@
       sendBtn.setAttribute("aria-label","Stop generating");
     }else{
       sendBtn.classList.remove("stop-mode");
-      var hasText = composer.value.trim().length > 0;
+      var hasText = composer.value.trim().length > 0 || pendingImages.length > 0;
       sendBtn.classList.toggle("ready", hasText);
       sendBtn.setAttribute("aria-label","Send message");
     }
@@ -2671,7 +2803,10 @@
     showThinking();
 
     var history = chat.messages.slice(-24).map(function(m){
-      return { role: m.role, content: m.content };
+      var out = { role: m.role, content: typeof m.content === "string" ? m.content : plainTextOf(m) };
+      var imgs = msgImages(m);
+      if(imgs.length) out.images = imgs;
+      return out;
     });
     var messages = [{ role: "system", content: buildSystemPrompt() }].concat(history);
 
@@ -2686,8 +2821,15 @@
       }
       /* Offline / unreachable brain — answer from sealed lore + memory, never a dead screen */
       var lastUser = "";
-      for(var i=chat.messages.length-1;i>=0;i--) if(chat.messages[i].role==="user"){ lastUser = chat.messages[i].content; break; }
-      full = generateLocalReply(lastUser);
+      var lastUserImages = [];
+      for(var i=chat.messages.length-1;i>=0;i--){
+        if(chat.messages[i].role==="user"){
+          lastUser = typeof chat.messages[i].content === "string" ? chat.messages[i].content : plainTextOf(chat.messages[i]);
+          lastUserImages = msgImages(chat.messages[i]);
+          break;
+        }
+      }
+      full = generateLocalReply(lastUser, { count: lastUserImages.length, first: lastUserImages[0] || null });
     }
 
     removeThinking();
@@ -2722,16 +2864,23 @@
   async function handleSend(){
     if(generating){ stopGeneration(); return; }
     var text = composer.value.trim();
-    if(!text) return;
+    var images = pendingImages.slice();
+    if(!text && !images.length) return;
 
-    activeChat.messages.push({ role: "user", content: text, ts: Date.now() });
+    var userMsg = { role: "user", content: text, ts: Date.now() };
+    if(images.length) userMsg.images = images;
+    activeChat.messages.push(userMsg);
     if(!activeChat.title || activeChat.title === "New Chat"){
-      activeChat.title = text.replace(/\s+/g," ").slice(0,38);
+      activeChat.title = text
+        ? text.replace(/\s+/g," ").slice(0,38)
+        : ((images[0] && images[0].name) || "Image");
     }
     persistActive();
     renderMessages();
     renderChatList(chatSearch.value);
 
+    pendingImages = [];
+    renderPendingImages();
     composer.value = "";
     resizeComposer();
     updateSendBtn();
@@ -2741,6 +2890,170 @@
 
     scrollFeed();
     await generateReply(activeChat);
+  }
+
+  /* ================= Vision attachments ================= */
+  function renderPendingImages(){
+    if(!attachTray || !attachListEl) return;
+    attachListEl.innerHTML = "";
+    attachTray.hidden = pendingImages.length === 0;
+    pendingImages.forEach(function(im, idx){
+      var holder = document.createElement("div");
+      holder.className = "attach-thumb";
+      var img = document.createElement("img");
+      img.src = im.src;
+      img.alt = im.name || "Attached image";
+      var removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "attach-remove";
+      removeBtn.setAttribute("aria-label", "Remove attached image: " + (im.name || "image"));
+      removeBtn.textContent = "\u00D7";
+      removeBtn.addEventListener("click", function(){
+        pendingImages.splice(idx, 1);
+        renderPendingImages();
+        updateSendBtn();
+      });
+      var nameEl = document.createElement("span");
+      nameEl.className = "attach-name";
+      nameEl.textContent = im.name || "Image";
+      holder.appendChild(img);
+      holder.appendChild(removeBtn);
+      holder.appendChild(nameEl);
+      attachListEl.appendChild(holder);
+    });
+    if(attachMetaEl){
+      attachMetaEl.textContent = pendingImages.length
+        ? (pendingImages.length === 1 ? "1 image ready" : pendingImages.length + " images ready") + " \u2014 sent only to the active provider when you tap Send."
+        : "";
+    }
+  }
+  function clearPendingImages(){
+    pendingImages = [];
+    renderPendingImages();
+    if(typeof updateSendBtn === "function") updateSendBtn();
+  }
+  function fileToVisionImage(file){
+    return new Promise(function(resolve, reject){
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      function cleanup(){ try{ URL.revokeObjectURL(url); }catch(e){} }
+      function render(maxEdge, quality){
+        var scale = Math.min(1, maxEdge / Math.max(srcW, srcH));
+        var cw = Math.max(1, Math.round(srcW * scale));
+        var ch = Math.max(1, Math.round(srcH * scale));
+        var cv = document.createElement("canvas");
+        cv.width = cw; cv.height = ch;
+        var cx = cv.getContext("2d");
+        if(!cx) throw new Error("Canvas unavailable");
+        cx.fillStyle = "#000";
+        cx.fillRect(0, 0, cw, ch);
+        cx.drawImage(img, 0, 0, cw, ch);
+        return { src: cv.toDataURL("image/jpeg", quality), width: cw, height: ch };
+      }
+      var srcW = 0, srcH = 0;
+      img.onload = function(){
+        try{
+          srcW = img.naturalWidth || img.width || 0;
+          srcH = img.naturalHeight || img.height || 0;
+          if(!srcW || !srcH) throw new Error("Bad image dimensions");
+          var out = render(MAX_ATTACH_EDGE, 0.82);
+          if(out.src.length > 950000) out = render(960, 0.72);
+          if(out.src.length > 950000) out = render(800, 0.66);
+          cleanup();
+          resolve({
+            src: out.src,
+            mime: "image/jpeg",
+            name: file.name || "Image",
+            width: out.width,
+            height: out.height
+          });
+        }catch(e){ cleanup(); reject(e); }
+      };
+      img.onerror = function(){ cleanup(); reject(new Error("Could not decode image")); };
+      img.src = url;
+    });
+  }
+  async function processImageFiles(fileList){
+    var files = [];
+    for(var i = 0; i < (fileList ? fileList.length : 0); i++){
+      var f = fileList[i];
+      if(f && ((f.type && f.type.indexOf("image/") === 0) || /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name || ""))) files.push(f);
+    }
+    if(!files.length){
+      if(fileList && fileList.length) showToast("That file is not an image");
+      return;
+    }
+    var before = pendingImages.length;
+    for(var j = 0; j < files.length; j++){
+      if(pendingImages.length >= MAX_ATTACH_IMAGES){
+        showToast("Up to " + MAX_ATTACH_IMAGES + " images per message");
+        break;
+      }
+      var file = files[j];
+      if(file.size && file.size > MAX_ATTACH_BYTES){
+        showToast("Image too large: " + (file.name || "file"));
+        continue;
+      }
+      try{
+        pendingImages.push(await fileToVisionImage(file));
+      }catch(e){
+        showToast("Could not read that image");
+      }
+    }
+    renderPendingImages();
+    updateSendBtn();
+    if(pendingImages.length > before) showToast(pendingImages.length === 1 ? "Image ready" : "Images ready");
+  }
+  function bindVisionInput(input){
+    if(!input) return;
+    input.addEventListener("change", function(){
+      var files = input.files ? Array.prototype.slice.call(input.files) : [];
+      input.value = "";
+      processImageFiles(files).catch(function(){ showToast("Could not read that image"); });
+    });
+  }
+  bindVisionInput(imageInput);
+  bindVisionInput(cameraInput);
+  var attachImageBtn = $("attachImageBtn"), cameraBtn = $("cameraBtn");
+  if(attachImageBtn) attachImageBtn.addEventListener("click", function(){
+    closePlusPopover();
+    if(imageInput) imageInput.click();
+  });
+  if(cameraBtn) cameraBtn.addEventListener("click", function(){
+    closePlusPopover();
+    if(cameraInput) cameraInput.click();
+  });
+  composer.addEventListener("paste", function(e){
+    var cd = e.clipboardData || (window.clipboardData || null);
+    if(!cd) return;
+    var files = [];
+    if(cd.files && cd.files.length){
+      for(var i = 0; i < cd.files.length; i++) files.push(cd.files[i]);
+    }else if(cd.items){
+      for(var j = 0; j < cd.items.length; j++){
+        var item = cd.items[j];
+        if(item && item.type && item.type.indexOf("image/") === 0 && item.getAsFile) files.push(item.getAsFile());
+      }
+    }
+    files = files.filter(Boolean);
+    if(files.length){
+      e.preventDefault();
+      processImageFiles(files).catch(function(){ showToast("Could not read that image"); });
+    }
+  });
+  var inputInnerEl = document.querySelector(".input-inner");
+  if(inputInnerEl){
+    inputInnerEl.addEventListener("dragover", function(e){
+      var dt = e.dataTransfer;
+      if(dt && dt.types && Array.prototype.indexOf.call(dt.types, "Files") >= 0) e.preventDefault();
+    });
+    inputInnerEl.addEventListener("drop", function(e){
+      var dt = e.dataTransfer;
+      if(dt && dt.files && dt.files.length){
+        e.preventDefault();
+        processImageFiles(Array.prototype.slice.call(dt.files)).catch(function(){ showToast("Could not read that image"); });
+      }
+    });
   }
 
   /* ================= Composer ================= */
@@ -2787,6 +3100,7 @@
       activeChat = newTransientChat();
       try{ localStorage.removeItem(ACTIVE_KEY); }catch(e){}
     }
+    clearPendingImages();
     renderMessages();
     renderChatList(chatSearch.value);
     closeDrawer();
@@ -2802,6 +3116,7 @@
     chats = chats.filter(function(c){ return c.id !== hadId; });
     saveJSON(CHATS_KEY, chats);
     activeChat = newTransientChat();
+    clearPendingImages();
     try{ localStorage.removeItem(ACTIVE_KEY); }catch(e){}
     renderMessages();
     renderChatList(chatSearch.value);
