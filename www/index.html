@@ -597,6 +597,16 @@
   .adv-menu-title{font-size:12px;color:var(--cyan);font-weight:700}
   .adv-menu button{display:block;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:11px 13px;margin-top:8px;font-size:13.5px;cursor:pointer}
   .adv-menu-hint{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5}
+  .ai-html-card{border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:10px 0;background:rgba(255,255,255,.03);max-width:100%}
+  .ai-html-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;font-size:12.5px;font-weight:650}
+  .ai-html-badge{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--cyan);border:1px solid var(--line-strong);border-radius:999px;padding:3px 9px;white-space:nowrap}
+  .ai-html-frame{display:block;width:100%;height:min(320px,58vw);border:0;background:#0b0d12}
+  .ai-html-actions{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px}
+  .ai-html-actions .btn-primary,.ai-html-actions .btn-secondary{min-height:36px;padding:0 14px;font-size:13px}
+  .ai-html-output{display:none;border-top:1px solid var(--line)}
+  .ai-html-output.show{display:block}
+  .ai-html-output img{display:block;width:100%;height:auto}
+  .ai-html-status{font-size:12px;color:var(--cyan);padding:0 12px 11px;line-height:1.5}
   .vision-decode-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
   .vision-decode-row select{flex:1 1 150px;min-width:0}
   .vision-chip-row{display:flex;gap:8px;flex-wrap:wrap;padding:2px 4px 8px}
@@ -2467,9 +2477,214 @@
     closeList();
     return { html: html, codes: codes };
   }
+  /* ================= AI-made images (HTML -> live preview -> captured PNG) ================= */
+  function normalizeAiHtmlDocument(body, lang){
+    var t = String(body || "").trim();
+    if(lang === "svg" || /^<svg[\s>]/i.test(t)){
+      return "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><style>body{margin:0;background:#0b0d12;display:flex;align-items:center;justify-content:center;min-height:100vh}svg{max-width:100%;height:auto}</style></head><body>" + t + "</body></html>";
+    }
+    if(/<!doctype\s+html/i.test(t) || /<html[\s>]/i.test(t)) return t;
+    return "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"></head><body>" + t + "</body></html>";
+  }
+  function aiHtmlDims(htmlText){
+    var txt = String(htmlText || "");
+    var tag = (txt.match(/<svg[^>]*>/i) || [""])[0];
+    if(!tag) tag = (txt.match(/<canvas[^>]*>/i) || [""])[0];
+    var w = 800, h = 600, wm = tag.match(/width=["']?\s*(\d+(?:\.\d+)?)/i), hm = tag.match(/height=["']?\s*(\d+(?:\.\d+)?)/i);
+    var vb = tag.match(/viewBox=["']?\s*[\d.\-]+[\s,]+[\d.\-]+[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)/i);
+    if(wm && hm){ w = Math.round(parseFloat(wm[1])); h = Math.round(parseFloat(hm[1])); }
+    else if(vb){ w = Math.round(parseFloat(vb[1])); h = Math.round(parseFloat(vb[2])); }
+    w = Math.max(16, Math.min(1600, w || 800));
+    h = Math.max(16, Math.min(1600, h || 600));
+    return { w: w, h: h };
+  }
+  function sampleCapturePalette(cv){
+    var out = { palette: [], edgeDensity: 0 };
+    try{
+      var tmp = document.createElement("canvas");
+      var tw = 44, th = Math.max(1, Math.round(44 * cv.height / Math.max(1, cv.width)));
+      tmp.width = tw; tmp.height = th;
+      var tx = tmp.getContext("2d");
+      if(!tx) return out;
+      tx.drawImage(cv, 0, 0, tw, th);
+      var data = tx.getImageData(0, 0, tw, th).data;
+      var buckets = {}, list = [], lum = [];
+      for(var i = 0; i < tw * th; i++){
+        var r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+        lum.push(0.2126 * r + 0.7152 * g + 0.0722 * b);
+        var key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+        var rec = buckets[key];
+        if(!rec){ rec = { r: 0, g: 0, b: 0, n: 0 }; buckets[key] = rec; list.push(rec); }
+        rec.r += r; rec.g += g; rec.b += b; rec.n++;
+      }
+      out.palette = list.sort(function(x, y){ return y.n - x.n; }).slice(0, 6).map(function(rec){
+        return visionHex(rec.r / rec.n, rec.g / rec.n, rec.b / rec.n);
+      });
+      var hits = 0, total = 0;
+      for(var y = 0; y < th; y++){
+        for(var x = 0; x < tw - 1; x++){
+          total++;
+          if(Math.abs(lum[y * tw + x] - lum[y * tw + x + 1]) > 28) hits++;
+        }
+      }
+      out.edgeDensity = total ? hits / total : 0;
+    }catch(e){}
+    return out;
+  }
+  function rasterizeAiHtml(htmlText){
+    return new Promise(function(resolve, reject){
+      var dims;
+      try{
+        dims = aiHtmlDims(htmlText);
+        var parsed = new DOMParser().parseFromString(htmlText, "text/html");
+        var styles = "";
+        parsed.querySelectorAll("style").forEach(function(st){ styles += st.textContent + "\n"; });
+        var bodyClone = parsed.body ? parsed.body.cloneNode(true) : null;
+        if(bodyClone) bodyClone.querySelectorAll("script").forEach(function(n){ n.remove(); });
+        var ser = new XMLSerializer();
+        var bodyXml = "";
+        if(bodyClone){
+          for(var i = 0; i < bodyClone.childNodes.length; i++) bodyXml += ser.serializeToString(bodyClone.childNodes[i]);
+        }
+        var styleXml = styles ? "<style xmlns=\"http://www.w3.org/1999/xhtml\">" + styles.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</style>" : "";
+        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + dims.w + "\" height=\"" + dims.h + "\" viewBox=\"0 0 " + dims.w + " " + dims.h + "\"><foreignObject width=\"100%\" height=\"100%\"><div xmlns=\"http://www.w3.org/1999/xhtml\">" + styleXml + bodyXml + "</div></foreignObject></svg>";
+        var url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+        var img = new Image();
+        img.onload = function(){
+          try{
+            var cv = document.createElement("canvas");
+            cv.width = dims.w; cv.height = dims.h;
+            var cx = cv.getContext("2d");
+            if(!cx) throw new Error("Canvas unavailable for capture");
+            cx.drawImage(img, 0, 0, dims.w, dims.h);
+            try{ URL.revokeObjectURL(url); }catch(e){}
+            resolve({ dataUrl: cv.toDataURL("image/png"), w: dims.w, h: dims.h, canvas: cv });
+          }catch(e){
+            reject(new Error("the browser refused the capture (external assets or this WebView)"));
+          }
+        };
+        img.onerror = function(){ reject(new Error("this HTML could not be rasterized here — inline SVG captures best")); };
+        img.src = url;
+      }catch(e){
+        reject(e && e.message ? e : new Error("capture failed"));
+      }
+    });
+  }
+  function buildAiHtmlCard(htmlText, lang){
+    var docHtml = normalizeAiHtmlDocument(htmlText, lang);
+    var card = document.createElement("div");
+    card.className = "ai-html-card";
+    var head = document.createElement("div");
+    head.className = "ai-html-head";
+    var title = document.createElement("span");
+    title.textContent = "Zovex made this with HTML";
+    var badge = document.createElement("span");
+    badge.className = "ai-html-badge";
+    badge.textContent = lang === "svg" ? "SVG" : "HTML";
+    head.appendChild(title);
+    head.appendChild(badge);
+    card.appendChild(head);
+    var frame = document.createElement("iframe");
+    frame.className = "ai-html-frame";
+    frame.title = "AI-made HTML image preview";
+    frame.setAttribute("sandbox", "allow-scripts allow-modals");
+    frame.srcdoc = docHtml;
+    card.appendChild(frame);
+    var outWrap = document.createElement("div");
+    outWrap.className = "ai-html-output";
+    card.appendChild(outWrap);
+    var actions = document.createElement("div");
+    actions.className = "ai-html-actions";
+    var captureBtn = document.createElement("button");
+    captureBtn.type = "button";
+    captureBtn.className = "btn-primary ai-html-capture";
+    captureBtn.textContent = "Capture as image";
+    actions.appendChild(captureBtn);
+    var canvasBtn = document.createElement("button");
+    canvasBtn.type = "button";
+    canvasBtn.className = "btn-secondary ai-html-canvas";
+    canvasBtn.textContent = "Open in Canvas";
+    canvasBtn.addEventListener("click", function(){
+      htmlSpaceFiles.html = docHtml;
+      htmlSpaceActive = "html";
+      var ed = $("htmlSpaceEditor");
+      if(ed) ed.value = docHtml;
+      syncHtmlSpaceFileTabs();
+      saveHtmlSpaceNow();
+      closeSettings();
+      openMySpace("html");
+      runHtmlSpacePreview(true);
+      setAiStatus("Opened in Your space Canvas.");
+    });
+    actions.appendChild(canvasBtn);
+    card.appendChild(actions);
+    var status = document.createElement("div");
+    status.className = "ai-html-status";
+    status.textContent = "Live preview from the AI’s HTML. Capture brings the output back as a real PNG in this chat and saves the HTML to your Vision vault.";
+    card.appendChild(status);
+    function setAiStatus(msg){ status.textContent = msg; }
+    captureBtn.addEventListener("click", async function(){
+      setAiStatus("Capturing the HTML into an image\u2026");
+      try{
+        var shot = await rasterizeAiHtml(docHtml);
+        outWrap.innerHTML = "";
+        var im = document.createElement("img");
+        im.src = shot.dataUrl;
+        im.alt = "Captured AI-made HTML image";
+        outWrap.appendChild(im);
+        outWrap.classList.add("show");
+        var pngBtn = card.querySelector(".ai-html-download");
+        if(!pngBtn){
+          pngBtn = document.createElement("button");
+          pngBtn.type = "button";
+          pngBtn.className = "btn-secondary ai-html-download";
+          pngBtn.textContent = "Save PNG";
+          actions.insertBefore(pngBtn, canvasBtn);
+        }
+        pngBtn.onclick = function(){
+          try{
+            var a = document.createElement("a");
+            a.href = shot.dataUrl;
+            a.download = "zovex-ai-image.png";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          }catch(e){}
+        };
+        var sampled = sampleCapturePalette(shot.canvas);
+        var name = visionHtmlFileName("ai-html");
+        var htmlBytes = docHtml.length;
+        try{ htmlBytes = new Blob([docHtml]).size; }catch(e){}
+        var where = await storeVisionHtmlFile(name, docHtml);
+        visionIndex.unshift({
+          file: name, mode: "ai-html", bytes: htmlBytes,
+          dims: { w: shot.w, h: shot.h }, palette: sampled.palette,
+          dhash: "", edgeDensity: sampled.edgeDensity,
+          previewText: "AI-made HTML image \u00B7 " + shot.w + "x" + shot.h,
+          ts: Date.now(), via: where
+        });
+        if(visionIndex.length > 30) visionIndex.length = 30;
+        saveVisionIndex();
+        renderVisionVaultList();
+        setAiStatus("Captured PNG shown above \u00B7 HTML saved to Vision vault as " + name + " (" + (where === "device" ? "on-device" : "browser storage") + ").");
+        showToast("AI image captured");
+      }catch(e){
+        setAiStatus("Capture failed here (" + (e && e.message ? e.message : e) + ") \u2014 the live preview and Open in Canvas still work.");
+      }
+    });
+    return card;
+  }
   function setMarkdown(el, text){
+    var aiHtmlBlocks = [];
+    var work = String(text || "").replace(/```(html|svg)[^\S\n]*\n?([\s\S]*?)(?:```|$)/g, function(m, lang, body){
+      var tb = String(body || "").trim();
+      var imageLike = /<svg[\s>]/i.test(tb) || /<canvas[\s>]/i.test(tb) || /<!doctype\s+html/i.test(tb) || /<html[\s>]/i.test(tb);
+      if(!imageLike) return m;
+      aiHtmlBlocks.push({ lang: String(lang || "html").toLowerCase(), body: body });
+      return "\n%%AIHTML" + (aiHtmlBlocks.length - 1) + "%%\n";
+    });
     var zuiBlocks = [];
-    var work = String(text || "").replace(/```zui[^\S\n]*\n?([\s\S]*?)(?:```|$)/g, function(m, body){
+    work = work.replace(/```zui[^\S\n]*\n?([\s\S]*?)(?:```|$)/g, function(m, body){
       zuiBlocks.push(body);
       return "\n%%ZUI" + (zuiBlocks.length - 1) + "%%\n";
     });
@@ -2497,6 +2712,15 @@
         holder.innerHTML = renderZui(zuiBlocks[parseInt(zm[1], 10)], zkey);
         ps[j].parentNode.replaceChild(holder, ps[j]);
         zuiRunCelebrations(holder, zkey);
+      }
+    }
+    if(aiHtmlBlocks.length){
+      var psAi = el.querySelectorAll("p");
+      for(var k = 0; k < psAi.length; k++){
+        var am = psAi[k].textContent.trim().match(/^%%AIHTML(\d+)%%$/);
+        if(!am) continue;
+        var blk = aiHtmlBlocks[parseInt(am[1], 10)];
+        if(blk) psAi[k].parentNode.replaceChild(buildAiHtmlCard(blk.body, blk.lang), psAi[k]);
       }
     }
     return rendered;
@@ -5294,6 +5518,7 @@
       "SKILLS Zovex built from experience (reuse when relevant, keep improving them):\n" + skillsPromptText(),
       "VISION: User messages may include attached images. When images are present, inspect what is actually visible and answer about the image itself (objects, text, layout, condition). If the image is unclear, cropped or ambiguous, say what you can and cannot make out instead of inventing details.",
       "EXPERIMENTAL AGENT: Zovex Settings \u2192 Experimental contains on-device tools (device self-check, voice read/dictate, web launchers, saved routines, reminders, mini-apps). Zovex cannot yet control other Android apps \u2014 never claim you tapped, typed in, or opened another app unless a tool result in this conversation explicitly says so.",
+      "IMAGE MAKING WITH HTML: When the user asks you to create, make, draw or design an IMAGE (picture, poster, logo, scene or artwork), reply with one short sentence plus ONE fenced block tagged html containing a complete standalone HTML document. Build the picture primarily with inline SVG (set viewBox, width and height, e.g. 800x600) and inline CSS only \u2014 fully self-contained: no external images, fonts or scripts, so Zovex can render it live and capture it as a real PNG. A <canvas> with a drawing script is fine for animated previews, but inline SVG is what captures reliably. Keep it compact and genuinely beautiful. Only do this when an image is actually requested; otherwise answer normally.",
       "INTERACTIVE UI (optional): When an answer works better as a tool the user can touch \u2014 a plan, budget split, comparison, quiz, countdown or chart \u2014 you may end your reply with ONE fenced block tagged zui: one component per line, nesting by 2-space indent. Components: Title(\"..\"), Text(\"..\"), Caption(\"..\"), Badge(\"..\"), Divider(), Spacer(), Row(), Col(), Card(), List() containing Text(\".\") items, Quote(\"..\"), Button(\"label\", \"prompt sent on tap\"), Copy(\"text\"), Slider($var, min, max, default, \"Label\"), SegmentedControl($var, [\"A\",\"B\"]), Input($var, \"placeholder\"), Progress($var), Timer(seconds, \"label\"), Flashcard(\"front\", \"back\"), Celebration(), Image(\"https://..\", \"caption\"), Table(headers=[\"..\"], rows=[[\"..\"]]), Chart(\"bar|line|pie|donut\", labels=[\"..\"], values=[..]). Inputs bind live $variables: reference them in strings as $var and in chart values as $var or $var/2. Keep the block under 25 lines. Otherwise answer in plain markdown as usual. Example:\n```zui\nTitle(\"Budget split\")\nSlider($total, 10, 500, 200, \"Total $total\")\nChart(\"bar\", labels=[\"Fun\", \"Food\", \"Gear\"], values=[$total/2, $total/3, $total/6])\nCelebration()\n```"
     ].join("\n\n");
   }
