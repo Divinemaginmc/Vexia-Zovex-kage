@@ -551,7 +551,7 @@
       <span></span><span></span>
     </button>
     <button class="header-pill" id="pillBtn" aria-label="Zovex, version Kaze. Open Zovex Settings">
-      <span class="header-emblem" aria-hidden="true"><canvas class="fluid-emblem" width="44" height="44"></canvas><span class="status-dot header-dot"></span></span>
+      <span class="header-emblem" aria-hidden="true"><canvas class="fluid-emblem" width="88" height="88"></canvas><span class="status-dot header-dot"></span></span>
       <span>Zovex • Kaze</span>
     </button>
     <button class="icon-btn new-chat-btn" id="newChatBtn" aria-label="Start new chat">+</button>
@@ -561,7 +561,7 @@
   <main class="feed-wrap" id="feedWrap">
     <div class="feed">
       <section class="empty-state" id="emptyState">
-        <div class="orb" aria-hidden="true"><canvas class="fluid-emblem" width="192" height="192"></canvas></div>
+        <div class="orb" aria-hidden="true"><canvas class="fluid-emblem" width="384" height="384"></canvas></div>
         <h1 class="empty-title">Vexia Zovex</h1>
         <p class="empty-sub">v1.0 — Kaze • Forged by Vexia Studio</p>
         <div class="empty-hint" id="emptyHints">
@@ -604,7 +604,7 @@
   <aside class="drawer" id="drawer" aria-label="Conversations and settings">
     <div class="drawer-head">
       <div class="drawer-brand">
-        <div class="drawer-orb" aria-hidden="true"><canvas class="fluid-emblem" width="64" height="64"></canvas></div>
+        <div class="drawer-orb" aria-hidden="true"><canvas class="fluid-emblem" width="128" height="128"></canvas></div>
         <div>
           <div class="drawer-brand-name">Vexia Zovex</div>
           <div class="drawer-brand-sub">v1.0 — Kaze • dev.vexia.zovex</div>
@@ -1059,7 +1059,7 @@
     avatar.className = "ai-avatar";
     avatar.setAttribute("aria-hidden","true");
     var emblemCanvas = document.createElement("canvas");
-    emblemCanvas.width = 56; emblemCanvas.height = 56; emblemCanvas.className = "fluid-emblem";
+    emblemCanvas.width = 112; emblemCanvas.height = 112; emblemCanvas.className = "fluid-emblem";
     avatar.appendChild(emblemCanvas);
     paintEmblem(emblemCanvas);
     var body = document.createElement("div");
@@ -1126,7 +1126,7 @@
     var wrap = document.createElement("div");
     wrap.className = "msg assistant thinking";
     wrap.id = "thinkingMsg";
-    wrap.innerHTML = '<div class="ai-avatar" aria-hidden="true"><canvas class="fluid-emblem" width="56" height="56"></canvas></div><div class="ai-body"><span class="thinking-label">Zovex is thinking</span><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>';
+    wrap.innerHTML = '<div class="ai-avatar" aria-hidden="true"><canvas class="fluid-emblem" width="112" height="112"></canvas></div><div class="ai-body"><span class="thinking-label">Zovex is thinking</span><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>';
     messagesEl.appendChild(wrap);
     paintEmblem(wrap.querySelector("canvas.fluid-emblem"));
     updateEmptyState();
@@ -1856,18 +1856,215 @@
     else closePlusPopover();
   });
 
-  /* ================= Fluid emblem (Canvas 2D shared sprite) ================= */
-  /* One 256px iridescent liquid sprite is rendered per frame and blitted into
-     every emblem canvas (header pill, drawer avatar, empty orb, message
-     avatars) — cheap on Android WebView, zero dependencies. If Canvas 2D is
-     unavailable the CSS gradient orbs underneath remain as the fallback. */
-  var fluidSprite = document.createElement("canvas");
-  fluidSprite.width = 256; fluidSprite.height = 256;
-  var fluidCtx = null;
-  try{ fluidCtx = fluidSprite.getContext("2d"); }catch(e){}
-  var fluidReduced = false;
-  try{ fluidReduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(e){}
-  var fluidTime = 1.2, fluidSpeed = 1, fluidRAF = null, fluidLastTs = 0;
+  /* ================= Fluid emblem (WebGL sprite + Canvas 2D fallback) ================= */
+  /* One 256/384px iridescent liquid sprite is rendered per frame (WebGL
+     fragment shader when available, Canvas 2D fluid otherwise) and blitted
+     into every emblem canvas (header pill, drawer avatar, empty orb,
+     message avatars) — a single GL context keeps Android WebView fast. */
+  var fluidSprite2D = document.createElement("canvas");
+  fluidSprite2D.width = 256; fluidSprite2D.height = 256;
+  var fluidCtx2 = null;
+  try{ fluidCtx2 = fluidSprite2D.getContext("2d"); }catch(e){}
+
+  var FLUID_VS = `
+    attribute vec2 aPos;
+    varying vec2 vUv;
+    void main(){
+      vUv = aPos * 0.5 + 0.5;
+      gl_Position = vec4(aPos, 0.0, 1.0);
+    }`;
+  var FLUID_FS = `
+    precision highp float;
+    varying vec2 vUv;
+    uniform float uTime;
+    uniform float uSurge;
+    uniform vec2 uRes;
+    float hash(vec3 p){
+      p = fract(p * 0.3183099 + vec3(0.1, 0.17, 0.13));
+      p *= 17.0;
+      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+    float noise(vec3 x){
+      vec3 i = floor(x);
+      vec3 f = fract(x);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(mix(hash(i + vec3(0.0,0.0,0.0)), hash(i + vec3(1.0,0.0,0.0)), f.x),
+            mix(hash(i + vec3(0.0,1.0,0.0)), hash(i + vec3(1.0,1.0,0.0)), f.x), f.y),
+        mix(mix(hash(i + vec3(0.0,0.0,1.0)), hash(i + vec3(1.0,0.0,1.0)), f.x),
+            mix(hash(i + vec3(0.0,1.0,1.0)), hash(i + vec3(1.0,1.0,1.0)), f.x), f.y),
+        f.z);
+    }
+    float fbm(vec3 p){
+      float v = 0.0;
+      float a = 0.5;
+      for(int k = 0; k < 4; k++){
+        v += a * noise(p);
+        p = p * 2.03 + vec3(1.7);
+        a *= 0.5;
+      }
+      return v;
+    }
+    vec3 palette(float t){
+      t = fract(t);
+      vec3 c = vec3(0.40, 0.08, 0.95);
+      c = mix(c, vec3(0.95, 0.15, 0.72), smoothstep(0.05, 0.28, t));
+      c = mix(c, vec3(1.00, 0.40, 0.75), smoothstep(0.28, 0.48, t));
+      c = mix(c, vec3(0.08, 0.70, 1.00), smoothstep(0.52, 0.70, t));
+      c = mix(c, vec3(1.00, 0.60, 0.15), smoothstep(0.74, 0.90, t));
+      c = mix(c, vec3(0.40, 0.08, 0.95), smoothstep(0.92, 1.0, t));
+      return c;
+    }
+    float displacement(vec3 s, float t){
+      float ca = cos(t * 0.16), sa = sin(t * 0.16);
+      vec3 r = vec3(ca * s.x - sa * s.z, s.y, sa * s.x + ca * s.z);
+      float warp = fbm(r * 1.7 + vec3(0.0, t * 0.15, t * 0.11));
+      float n = fbm(r * 3.0 + warp * 2.8 + vec3(t * 0.13, -t * 0.10, t * 0.08));
+      return (n - 0.5) * 0.46;
+    }
+    void main(){
+      vec2 p = vUv * 2.0 - 1.0;
+      p.x *= uRes.x / uRes.y;
+      float t = uTime;
+      vec3 ro = vec3(0.0, 0.0, 2.3);
+      vec3 rd = normalize(vec3(p * 0.64, -1.0));
+      float radius = 1.0;
+      vec3 hit = vec3(0.0);
+      bool ok = false;
+      for(int i = 0; i < 3; i++){
+        float b = dot(ro, rd);
+        float c = dot(ro, ro) - radius * radius;
+        float h = b * b - c;
+        if(h < 0.0) break;
+        float dist = -b - sqrt(h);
+        if(dist < 0.0) break;
+        hit = ro + rd * dist;
+        vec3 s = normalize(hit);
+        float nr = 1.0 + displacement(s, t);
+        if(abs(nr - radius) < 0.001){ ok = true; break; }
+        radius = nr;
+        ok = (i == 2);
+      }
+      float rLen = length(p);
+      if(!ok){
+        float g = exp(-max(rLen - 0.70, 0.0) * 3.4) * 0.34 + exp(-max(rLen - 0.72, 0.0) * 1.6) * 0.10;
+        vec3 gcol = mix(vec3(0.85, 0.25, 0.95), vec3(0.15, 0.75, 1.0), clamp(p.x * 0.5 + 0.5, 0.0, 1.0));
+        float ga = g * (1.0 + uSurge * 0.6);
+        gl_FragColor = vec4(gcol * ga, ga);
+        return;
+      }
+      vec3 s = normalize(hit);
+      vec3 axis = abs(s.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+      vec3 tangent = normalize(cross(s, axis));
+      vec3 bitan = normalize(cross(s, tangent));
+      float e = 0.08;
+      float d0 = displacement(s, t);
+      float dx = displacement(normalize(s + tangent * e), t) - d0;
+      float dy = displacement(normalize(s + bitan * e), t) - d0;
+      vec3 n = normalize(s - (tangent * dx + bitan * dy) * 2.3);
+      vec3 V = normalize(ro - hit);
+      float ang = atan(s.z, s.x);
+      float warpN = fbm(s * 2.0 + vec3(0.0, t * 0.10, -t * 0.08));
+      float band = sin(ang * 3.0 + s.y * 7.2 + warpN * 7.0 - t * (1.1 + uSurge * 0.9));
+      float band2 = sin(s.y * 9.0 - t * 1.4 + warpN * 5.0 + ang * 2.0);
+      float band3 = sin(ang * 2.0 - s.y * 10.0 + warpN * 9.0 + t * (0.8 + uSurge * 0.5));
+      vec3 base = palette(0.42 + band * 0.20 + band2 * 0.07 + s.y * 0.10);
+      base = mix(base, vec3(0.95, 0.18, 0.80), smoothstep(0.35, 0.85, band) * 0.55);
+      base = mix(base, vec3(0.95, 0.18, 0.80), smoothstep(0.35, 1.0, band3) * 0.45);
+      base = mix(base, vec3(0.10, 0.78, 1.00), (1.0 - smoothstep(-0.8, 0.1, band)) * 0.50);
+      base = mix(base, vec3(1.00, 0.60, 0.16), smoothstep(0.80, 1.0, band2 * warpN * 1.8) * 0.55);
+      vec3 L1 = normalize(vec3(-0.55, 0.75, 0.65));
+      vec3 L2 = normalize(vec3(0.80, -0.25, 0.45));
+      vec3 L3 = normalize(vec3(0.15, -0.85, 0.35));
+      float diff1 = max(dot(n, L1), 0.0);
+      float diff2 = max(dot(n, L2), 0.0);
+      float diff3 = max(dot(n, L3), 0.0);
+      float ao = clamp(0.45 + d0 * 2.2, 0.22, 1.0);
+      vec3 col = base * (0.13 + diff1 * 1.20 * ao);
+      col += vec3(0.90, 0.25, 0.95) * diff2 * 0.70 * ao;
+      col += vec3(1.00, 0.60, 0.20) * diff3 * 0.30;
+      vec3 H1 = normalize(L1 + V);
+      float spec = pow(max(dot(n, H1), 0.0), 340.0) * 1.20;
+      vec3 H2 = normalize(L2 + V);
+      float spec2 = pow(max(dot(n, H2), 0.0), 140.0) * 0.35;
+      col += vec3(1.0) * spec + vec3(1.0, 0.55, 0.95) * spec2;
+      float fres = pow(1.0 - max(dot(n, V), 0.0), 3.0);
+      vec3 rim = mix(vec3(0.15, 0.85, 1.00), vec3(0.95, 0.30, 1.00), clamp(s.y * 0.5 + 0.5 + band * 0.25, 0.0, 1.0));
+      col += rim * fres * (1.30 + uSurge * 0.5);
+      col += vec3(0.70, 0.95, 1.00) * pow(fres, 6.0) * (0.6 + 0.4 * sin(t * 2.0 + ang * 6.0)) * 0.35;
+      float glowBand = smoothstep(0.55, 1.0, band) * (0.5 + 0.5 * warpN);
+      col += palette(0.30 + band * 0.08) * glowBand * (0.35 + uSurge * 0.30);
+      col = col / (1.0 + col * 0.26);
+      float luma = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(vec3(luma), col, 1.28);
+      col = pow(max(col, vec3(0.0)), vec3(0.90));
+      float edge = 1.0 - smoothstep(0.80, 0.98, rLen + abs(d0) * 0.20);
+      gl_FragColor = vec4(col, edge);
+    }`;
+
+  var fluidGL = null;
+  function createFluidGL(){
+    var canvas = document.createElement("canvas");
+    var res = (window.devicePixelRatio && window.devicePixelRatio > 1.5) ? 384 : 256;
+    canvas.width = res; canvas.height = res;
+    var ctx = null;
+    try{
+      ctx = canvas.getContext("webgl", { alpha: true, antialias: true, depth: false, stencil: false, preserveDrawingBuffer: false, premultiplyAlpha: true })
+         || canvas.getContext("experimental-webgl");
+    }catch(e){}
+    if(!ctx) return null;
+    function compile(type, src){
+      var sh = ctx.createShader(type);
+      ctx.shaderSource(sh, src);
+      ctx.compileShader(sh);
+      if(!ctx.getShaderParameter(sh, ctx.COMPILE_STATUS)){ ctx.deleteShader(sh); return null; }
+      return sh;
+    }
+    var vs = compile(ctx.VERTEX_SHADER, FLUID_VS);
+    var fs = compile(ctx.FRAGMENT_SHADER, FLUID_FS);
+    if(!vs || !fs) return null;
+    var prog = ctx.createProgram();
+    ctx.attachShader(prog, vs); ctx.attachShader(prog, fs);
+    ctx.linkProgram(prog);
+    if(!ctx.getProgramParameter(prog, ctx.LINK_STATUS)) return null;
+    ctx.useProgram(prog);
+    var buf = ctx.createBuffer();
+    ctx.bindBuffer(ctx.ARRAY_BUFFER, buf);
+    ctx.bufferData(ctx.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), ctx.STATIC_DRAW);
+    var loc = ctx.getAttribLocation(prog, "aPos");
+    ctx.enableVertexAttribArray(loc);
+    ctx.vertexAttribPointer(loc, 2, ctx.FLOAT, false, 0, 0);
+    var handle = {
+      canvas: canvas, ctx: ctx,
+      uTime: ctx.getUniformLocation(prog, "uTime"),
+      uSurge: ctx.getUniformLocation(prog, "uSurge"),
+      uRes: ctx.getUniformLocation(prog, "uRes")
+    };
+    canvas.addEventListener("webglcontextlost", function(ev){
+      ev.preventDefault();
+      if(fluidGL === handle){
+        fluidGL = null;
+        drawFluidSprite2D(fluidTime, fluidSpeed);
+        paintAllEmblems();
+      }
+    });
+    return handle;
+  }
+  try{ fluidGL = createFluidGL(); }catch(e){ fluidGL = null; }
+
+  function activeFluidSprite(){ return fluidGL ? fluidGL.canvas : fluidSprite2D; }
+  function drawFluidSprite(t, speed){
+    if(fluidGL){
+      var ctx = fluidGL.ctx;
+      ctx.viewport(0, 0, fluidGL.canvas.width, fluidGL.canvas.height);
+      ctx.uniform1f(fluidGL.uTime, t);
+      ctx.uniform1f(fluidGL.uSurge, Math.max(0, Math.min(1, (speed - 1) / 1.6)));
+      ctx.uniform2f(fluidGL.uRes, fluidGL.canvas.width, fluidGL.canvas.height);
+      ctx.drawArrays(ctx.TRIANGLES, 0, 3);
+      return true;
+    }
+    return drawFluidSprite2D(t, speed);
+  }
 
   function fluidBlobPath(ctx, t){
     var cx = 128, cy = 128, pts = [], i, ang, r;
@@ -1887,9 +2084,9 @@
     ctx.closePath();
   }
 
-  function drawFluidSprite(t, speed){
-    if(!fluidCtx) return false;
-    var ctx = fluidCtx, S = 256, cx = 128, cy = 128;
+  function drawFluidSprite2D(t, speed){
+    if(!fluidCtx2) return false;
+    var ctx = fluidCtx2, S = 256, cx = 128, cy = 128;
     ctx.clearRect(0, 0, S, S);
     ctx.save();
     fluidBlobPath(ctx, t);
@@ -1952,13 +2149,17 @@
     return true;
   }
 
+  var fluidReduced = false;
+  try{ fluidReduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(e){}
+  var fluidTime = 1.2, fluidSpeed = 1, fluidRAF = null, fluidLastTs = 0;
+
   function paintEmblem(canvas){
-    if(!canvas || !fluidCtx) return;
+    if(!canvas || !(fluidGL || fluidCtx2)) return;
     var cctx = null;
     try{ cctx = canvas.getContext("2d"); }catch(e){}
     if(!cctx) return;
     cctx.clearRect(0, 0, canvas.width, canvas.height);
-    cctx.drawImage(fluidSprite, 0, 0, canvas.width, canvas.height);
+    cctx.drawImage(activeFluidSprite(), 0, 0, canvas.width, canvas.height);
   }
   function paintAllEmblems(){
     var list = document.querySelectorAll("canvas.fluid-emblem");
@@ -1983,7 +2184,7 @@
     fluidRAF = requestAnimationFrame(fluidFrame);
   }
   function startFluid(){
-    if(fluidReduced || !fluidCtx || fluidRAF !== null || document.hidden) return;
+    if(fluidReduced || !(fluidGL || fluidCtx2) || fluidRAF !== null || document.hidden) return;
     fluidLastTs = 0;
     fluidRAF = requestAnimationFrame(fluidFrame);
   }
@@ -1993,7 +2194,7 @@
   document.addEventListener("visibilitychange", function(){
     if(document.hidden) stopFluid(); else startFluid();
   });
-  if(fluidCtx && drawFluidSprite(fluidTime, 1)){
+  if((fluidGL || fluidCtx2) && drawFluidSprite(fluidTime, 1)){
     document.documentElement.classList.add("fluid-ready");
     paintAllEmblems();
     startFluid();
