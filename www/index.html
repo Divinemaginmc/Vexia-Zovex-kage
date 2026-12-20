@@ -574,11 +574,24 @@
   .my-space-sub{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.55}
   .space-tabs{display:flex;gap:8px;margin:14px 0 4px}
   .space-tab-active,.space-file-active{outline:1px solid var(--cyan);color:var(--cyan)}
-  .html-file-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-  .html-space-grid{display:grid;gap:14px;margin-top:6px}
-  @media(min-width:840px){.html-space-grid{grid-template-columns:1fr 1fr}}
-  #htmlSpaceEditor{width:100%;min-height:300px;resize:vertical;background:#0D0D10;border:1px solid var(--line);border-radius:16px;color:var(--text);padding:14px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;tab-size:2}
-  #htmlSpacePreview{width:100%;height:340px;border-radius:16px;border:1px solid var(--line);background:#fff}
+  .space-view-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .space-view-tabs{display:flex;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;padding:3px}
+  .space-view-tab{background:none;border:none;color:var(--muted);padding:7px 16px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer}
+  .space-view-tab.space-view-active{background:#26262E;color:var(--text)}
+  .html-file-tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:12px;scrollbar-width:none}
+  .html-file-tabs::-webkit-scrollbar{display:none}
+  .html-file-tab{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);padding:8px 12px;font-size:12.5px;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;cursor:pointer}
+  .html-file-tab.space-file-active{outline:none;color:var(--cyan);border-bottom-color:var(--cyan);background:rgba(34,211,238,.06)}
+  .html-panes{margin-top:12px}
+  .html-panes.view-code #htmlSpacePreview{display:none}
+  .html-panes.view-output #htmlSpaceEditor{display:none}
+  .html-panes.view-split{display:grid;gap:14px}
+  @media(min-width:840px){.html-panes.view-split{grid-template-columns:1fr 1fr}}
+  .html-space-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .html-file-label{font-size:11.5px;color:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace}
+  .html-space-note{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:8px}
+  #htmlSpaceEditor{width:100%;height:min(52vh,520px);min-height:240px;resize:vertical;background:#0D0D10;border:1px solid var(--line);border-radius:16px;color:var(--text);padding:14px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;tab-size:2}
+  #htmlSpacePreview{width:100%;height:min(52vh,520px);min-height:240px;border-radius:16px;border:1px solid var(--line);background:#fff}
   .adv-menu{position:fixed;left:50%;bottom:calc(158px + var(--sab,0px));transform:translate(-50%,8px);z-index:95;background:#1C1C22;border:1px solid var(--line-strong);border-radius:18px;padding:12px;width:min(320px,calc(100vw - 40px));box-shadow:0 18px 44px rgba(0,0,0,.65);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease}
   .adv-menu.open{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
   .adv-menu-title{font-size:12px;color:var(--cyan);font-weight:700}
@@ -1215,23 +1228,32 @@
       </div>
 
       <div id="spaceHtmlPanel">
-        <div class="html-file-tabs" role="group" aria-label="Files">
-          <button class="btn-secondary space-file-active" type="button" data-html-file="html">index.html</button>
-          <button class="btn-secondary" type="button" data-html-file="css">styles.css</button>
-          <button class="btn-secondary" type="button" data-html-file="js">script.js</button>
+        <div class="space-view-row">
+          <div class="space-view-tabs" role="group" aria-label="Code or output">
+            <button class="space-view-tab space-view-active" id="spaceViewCodeBtn" type="button">Code</button>
+            <button class="space-view-tab" id="spaceViewSplitBtn" type="button">Split</button>
+            <button class="space-view-tab" id="spaceViewOutputBtn" type="button">Output</button>
+          </div>
+          <button class="btn-primary" id="htmlSpaceRunBtn" type="button" style="min-height:40px;border-radius:999px;padding:0 18px">Run preview</button>
         </div>
-        <label class="voice-setting-label" for="htmlSpaceEditor" id="htmlSpaceFileLabel">index.html</label>
-        <div class="html-space-grid">
+        <div class="html-file-tabs" role="group" aria-label="Files">
+          <button class="html-file-tab space-file-active" type="button" data-html-file="html">index.html</button>
+          <button class="html-file-tab" type="button" data-html-file="css">styles.css</button>
+          <button class="html-file-tab" type="button" data-html-file="js">script.js</button>
+        </div>
+        <div class="html-panes view-code" id="htmlPanes">
           <textarea id="htmlSpaceEditor" spellcheck="false" aria-label="Your HTML editor"></textarea>
           <iframe id="htmlSpacePreview" title="HTML preview" sandbox="allow-scripts allow-modals"></iframe>
         </div>
-        <div class="agent-actions" style="margin-top:12px">
-          <button class="btn-primary" id="htmlSpaceRunBtn" type="button" style="min-height:42px;border-radius:999px;padding:0 20px">Run preview</button>
-          <button class="btn-secondary" id="htmlSpaceDownloadBtn" type="button">Download HTML</button>
-          <button class="btn-secondary" id="htmlSpaceClearBtn" type="button">Clear file</button>
+        <div class="html-space-foot">
+          <span class="html-file-label" id="htmlSpaceFileLabel">index.html</span>
+          <span>
+            <button class="btn-secondary" id="htmlSpaceDownloadBtn" type="button" style="min-height:36px;padding:0 14px">Download HTML</button>
+            <button class="btn-secondary" id="htmlSpaceClearBtn" type="button" style="min-height:36px;padding:0 14px">Clear file</button>
+          </span>
         </div>
         <div class="agent-status" id="htmlSpaceStatus" role="status">Your files save automatically on this phone.</div>
-        <p style="margin-top:6px">Preview runs isolated from Zovex. When you tap Run, styles.css is injected into index.html head and script.js before the closing body tag — same idea as OneCompiler&rsquo;s three files in one page.</p>
+        <p class="html-space-note">Preview runs isolated from Zovex. When you tap Run, styles.css is injected into index.html head and script.js before the closing body tag — OneCompiler&rsquo;s three files, one page.</p>
       </div>
 
       <div id="spaceSketchPanel" style="display:none">
@@ -3770,11 +3792,22 @@
     }
     return doc;
   }
-  function runHtmlSpacePreview(){
+  var htmlSpaceView = "code";
+  function setSpaceView(view){
+    htmlSpaceView = view;
+    var panes = $("htmlPanes");
+    if(panes) panes.className = "html-panes view-" + view;
+    [["spaceViewCodeBtn","code"],["spaceViewSplitBtn","split"],["spaceViewOutputBtn","output"]].forEach(function(pair){
+      var b = $(pair[0]);
+      if(b) b.classList.toggle("space-view-active", pair[1] === view);
+    });
+  }
+  function runHtmlSpacePreview(switchToOutput){
     saveHtmlSpaceNow();
     var frame = $("htmlSpacePreview");
     if(frame) frame.srcdoc = composeHtmlSpace();
     htmlSpaceRan = true;
+    if(switchToOutput === true && htmlSpaceView !== "split") setSpaceView("output");
     htmlSpaceSetStatus("Preview updated \u2014 your HTML only, no AI involved.");
   }
   function syncHtmlSpaceFileTabs(){
@@ -3842,8 +3875,16 @@
         htmlSpaceSetStatus("Saved on this phone \u00B7 tap Run preview to refresh.");
       }, 400);
     });
+    [["spaceViewCodeBtn","code"],["spaceViewSplitBtn","split"],["spaceViewOutputBtn","output"]].forEach(function(pair){
+      var b = $(pair[0]);
+      if(b) b.addEventListener("click", function(){
+        setSpaceView(pair[1]);
+        if(pair[1] !== "code") runHtmlSpacePreview(false);
+      });
+    });
+    if(window.innerWidth >= 840) setSpaceView("split");
     var runBtn = $("htmlSpaceRunBtn");
-    if(runBtn) runBtn.addEventListener("click", runHtmlSpacePreview);
+    if(runBtn) runBtn.addEventListener("click", function(){ runHtmlSpacePreview(true); });
     var clearBtn = $("htmlSpaceClearBtn");
     if(clearBtn) clearBtn.addEventListener("click", function(){
       if(ed) ed.value = "";
