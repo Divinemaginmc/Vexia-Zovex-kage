@@ -250,12 +250,18 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease \
+          if ! ./gradlew assembleRelease \
             -Pandroid.injected.signing.store.file=$PWD/app/release.keystore \
             -Pandroid.injected.signing.store.type=${VEXIA_STORE_TYPE} \
             -Pandroid.injected.signing.store.password="$VEXIA_KEYSTORE_PASS" \
             -Pandroid.injected.signing.key.alias="${VEXIA_EFFECTIVE_ALIAS:-$VEXIA_KEY_ALIAS}" \
-            -Pandroid.injected.signing.key.password="${VEXIA_EFFECTIVE_KEY_PASS:-$VEXIA_KEY_PASS}"
+            -Pandroid.injected.signing.key.password="${VEXIA_EFFECTIVE_KEY_PASS:-$VEXIA_KEY_PASS}" > /tmp/vexia-build.log 2>&1; then
+            echo "::error::Gradle build failed. First matching error lines:"
+            grep -E "error:|e: |FAILURE:|What went wrong|compileSdk|Cannot find symbol|does not exist" /tmp/vexia-build.log | head -40 | while IFS= read -r verr; do echo "::error::$verr"; done
+            tail -30 /tmp/vexia-build.log
+            exit 1
+          fi
+          tail -5 /tmp/vexia-build.log
 
       - name: Rename Signed APK
         run: |
