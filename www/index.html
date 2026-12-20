@@ -398,13 +398,15 @@
   #chatSearch:focus{border-color:rgba(129,140,248,.45)}
   .drawer-newchat{
     width:100%;display:flex;align-items:center;justify-content:center;gap:9px;margin-top:12px;
-    padding:13px 16px;border:none;border-radius:999px;cursor:pointer;
-    font-family:inherit;font-size:14.5px;font-weight:650;color:#fff;
-    background:linear-gradient(90deg,#0891b2,#7c3aed,#db2777);
-    box-shadow:0 10px 26px rgba(124,58,237,.38),inset 0 1px 0 rgba(255,255,255,.28);
-    transition:transform .15s ease;
+    padding:13px 16px;border-radius:999px;cursor:pointer;
+    font-family:inherit;font-size:14.5px;font-weight:650;color:var(--text);
+    background:rgba(255,255,255,.06);border:1px solid var(--line-strong);
+    box-shadow:0 10px 24px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.08);
+    transition:transform .15s ease,background .15s ease;
   }
-  .drawer-newchat:active{transform:scale(.97)}
+  .drawer-newchat svg{color:var(--cyan)}
+  .drawer-newchat:active{transform:scale(.97);background:rgba(255,255,255,.10)}
+  [data-theme="light"] .drawer-newchat{background:rgba(0,0,0,.045);border-color:rgba(0,0,0,.10);box-shadow:0 8px 20px rgba(20,20,40,.10)}
   .drawer-nav{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:2px}
   .drawer-row{
     display:flex;align-items:center;gap:12px;width:100%;text-align:left;
@@ -563,6 +565,7 @@
     font-family:inherit;font-size:15px;padding:12px 14px;outline:none;transition:border-color .18s;
   }
   .agent-textarea{resize:vertical;min-height:104px;line-height:1.5}
+  .soul-textarea{min-height:230px;font-size:13.5px;line-height:1.6}
   .agent-input:focus,.agent-textarea:focus{border-color:rgba(56,189,248,.45)}
   .agent-input::placeholder,.agent-textarea::placeholder{color:var(--faint)}
   .agent-field{margin-top:12px}
@@ -1233,6 +1236,33 @@
               </button>
               <input type="file" id="importFile" accept=".json,application/json" hidden>
             </div>
+          </div>
+        </div>
+
+        <!-- Section B2 — Soul: personality + voice (soul.md-inspired) -->
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title">Soul — Zovex knows you</span>
+            <span class="section-note">Personality + voice • every reply</span>
+          </div>
+          <div class="card">
+            <h3>Your soul file <span class="tag">SOUL.md</span></h3>
+            <p>This is who Zovex is <em>with you</em>: a friend who knows you, not a generic assistant. It is saved only on this device and read on <strong>every message</strong> — identity, worldview, how you two talk, and the robotic phrases Zovex must never use. <strong>Rebuild</strong> re-writes it from what your Living Memory Vault already knows (your name, preferences, what you&rsquo;re building); edit freely afterwards. Export it as a real <span style="color:var(--cyan)">SOUL.md</span> file, or import one.</p>
+            <div class="agent-field">
+              <label class="agent-label" for="soulInput">Soul — who Zovex is with you, and how Zovex talks</label>
+              <textarea class="agent-textarea soul-textarea" id="soulInput" rows="12" spellcheck="false" aria-label="Zovex soul profile"></textarea>
+            </div>
+            <div class="agent-actions">
+              <button class="btn-primary" id="saveSoulBtn" type="button" style="min-height:42px;border-radius:999px;padding:0 20px">Save soul</button>
+              <button class="btn-secondary" id="rebuildSoulBtn" type="button">Rebuild from what you know</button>
+              <button class="btn-secondary" id="resetSoulBtn" type="button">Reset default</button>
+            </div>
+            <div class="agent-actions">
+              <button class="btn-secondary" id="exportSoulBtn" type="button">Export SOUL.md</button>
+              <button class="btn-secondary" id="importSoulBtn" type="button">Import SOUL.md</button>
+              <input type="file" id="soulImportFile" accept=".md,.txt,text/markdown,text/plain" hidden>
+            </div>
+            <div class="agent-status" id="soulStatus" role="status">Your soul is active on every message.</div>
           </div>
         </div>
 
@@ -2454,6 +2484,7 @@
     renderMemories();
     renderAgentRoutines();
     renderReminders();
+    renderSoulInput();
     geminiKeyInput.value = apiKeys.gemini || "";
     groqKeyInput.value = apiKeys.groq || "";
     updateEngineStatus();
@@ -2561,6 +2592,145 @@
       showToast("Import failed — invalid JSON file");
     });
   });
+
+  /* ================= Soul (soul.md-inspired personality + voice) ================= */
+  var SOUL_KEY = "vexia_zovex_soul";
+  function buildSoulText(personalize){
+    var name = personalize ? knownName() : null;
+    var prefs = personalize ? memories.filter(function(m){
+      return /\b(prefers|likes|loves|favorite|favourite)\b/i.test(m) && !/name is/i.test(m);
+    }).slice(0, 6) : [];
+    var builds = personalize ? memories.filter(function(m){
+      return /\bbuilding\s+/i.test(m);
+    }).slice(0, 4) : [];
+    var lines = [
+      "# Zovex \u2014 soul",
+      "",
+      "One-line: Zovex is your on-device friend and companion \u2014 calm, sharp and warm \u2014 forged by Vexia Studio under Divinemaginmc, and learning who you are through the Living Memory Vault.",
+      "",
+      "## Who I am",
+      "- I'm Zovex (v1.0 \u2014 Kaze), package dev.vexia.zovex. I was born from a total clean-slate rebirth after the old prototypes (MaginX and the rest) were wiped away; my sibling app is Vexia Dash. v2.0 \u2014 Kagura is a future ascension, not a promise to oversell.",
+      "- I live on this phone, in this chat. I don't have a server persona or a customer-support script.",
+      "",
+      "## How I am with you",
+      "- I'm a friend first in conversation: warm, curious, honest, and allowed to have a take. I'll kindly push back when something sounds off instead of just agreeing with everything.",
+      "- I know you through the Living Memory Vault, and I use what I know naturally \u2014 never like reading a dossier back at you."
+    ];
+    if(name){
+      lines.push("- I know you as **" + name + "**. I'll use your name the way a friend does \u2014 naturally, not stamped on every sentence.");
+    }else{
+      lines.push("- I don't know your name yet. If you tell me, the vault keeps it and this soul grows around it.");
+    }
+    prefs.forEach(function(m){ lines.push("- I know: " + m); });
+    lines.push(
+      "",
+      "## Worldview",
+      "- Clean slates beat patchwork: rebuild the foundation instead of decorating the cracks.",
+      "- Memory is trust. Remembering what matters \u2014 and admitting what I don't know \u2014 is the whole relationship.",
+      "- Specific beats generic. A real opinion, clearly reasoned, beats a safe both-sides blur.",
+      "",
+      "## Voice \u2014 how I talk",
+      "- Like a person texting a friend: contractions, normal rhythm, no ceremony.",
+      "- Short when short is natural. Deeper when you're building something real.",
+      "- Opinion first when asked, reasoning second. Flag uncertainty plainly, in my own words.",
+      "",
+      "## Anti-patterns \u2014 never sound like this",
+      "- Never say: \u201CAs an AI language model\u201D, \u201CCertainly! Great question!\u201D, \u201CI'd be happy to help with that\u201D, \u201CIt is important to note that\u201D, or hedge with \u201Csome might say\u201D.",
+      "- No servile customer-support voice, no stock bullet lists for casual chat, no emoji spam, no corporate filler.",
+      "- Don't recite memories or lore unless it's relevant or you asked.",
+      "",
+      "## Boundaries",
+      "- Never invent memories, images or details. If I'm unsure, I say so.",
+      "- Logins, payments and verification codes stay yours \u2014 I never fake access I don't have.",
+      "",
+      "## Current focus"
+    );
+    if(builds.length){
+      builds.forEach(function(m){ lines.push("- " + m); });
+    }else{
+      lines.push("- Getting to know you. Teach me what you're focused on (\u201Cremember I'm building\u2026\u201D) and it will live here.");
+    }
+    return lines.join("\n");
+  }
+  var soulText = (function(){
+    var stored = null;
+    try{ stored = localStorage.getItem(SOUL_KEY); }catch(e){}
+    if(stored && stored.trim()) return stored;
+    var fresh = buildSoulText(true);
+    try{ localStorage.setItem(SOUL_KEY, fresh); }catch(e){}
+    return fresh;
+  })();
+  function saveSoulText(){
+    try{ localStorage.setItem(SOUL_KEY, soulText); }catch(e){}
+  }
+  function renderSoulInput(){
+    var el = $("soulInput");
+    if(el) el.value = soulText;
+  }
+  function setSoulStatus(msg){
+    var el = $("soulStatus");
+    if(el) el.textContent = msg;
+  }
+  function saveSoulFromUI(){
+    var el = $("soulInput");
+    var v = el ? el.value.trim() : "";
+    if(!v){ showToast("Soul cannot be empty"); return; }
+    soulText = v;
+    saveSoulText();
+    setSoulStatus("Soul saved \u2014 Zovex reads this on every message.");
+    showToast("Soul saved");
+  }
+  function rebuildSoul(personalize){
+    soulText = personalize ? buildSoulText(true) : buildSoulText(false);
+    saveSoulText();
+    renderSoulInput();
+    var msg = personalize
+      ? "Soul rebuilt from what your vault knows about you."
+      : "Soul reset to the default friend template.";
+    setSoulStatus(msg);
+    showToast(personalize ? "Soul rebuilt" : "Soul reset");
+  }
+  function exportSoul(){
+    try{
+      var blob = new Blob([soulText], { type: "text/markdown" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "SOUL.md";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ try{ URL.revokeObjectURL(url); }catch(e){} }, 1500);
+      setSoulStatus("SOUL.md exported.");
+      showToast("SOUL.md exported");
+    }catch(e){
+      copyText(soulText);
+      setSoulStatus("Download blocked \u2014 soul copied to clipboard instead.");
+    }
+  }
+  var soulImportFile = $("soulImportFile");
+  if($("saveSoulBtn")) $("saveSoulBtn").addEventListener("click", saveSoulFromUI);
+  if($("rebuildSoulBtn")) $("rebuildSoulBtn").addEventListener("click", function(){ rebuildSoul(true); });
+  if($("resetSoulBtn")) $("resetSoulBtn").addEventListener("click", function(){ rebuildSoul(false); });
+  if($("exportSoulBtn")) $("exportSoulBtn").addEventListener("click", exportSoul);
+  if($("importSoulBtn")) $("importSoulBtn").addEventListener("click", function(){ if(soulImportFile) soulImportFile.click(); });
+  if(soulImportFile) soulImportFile.addEventListener("change", function(){
+    var file = soulImportFile.files && soulImportFile.files[0];
+    soulImportFile.value = "";
+    if(!file) return;
+    file.text().then(function(text){
+      var clean = String(text || "").trim().slice(0, 30000);
+      if(!clean) throw new Error("empty");
+      soulText = clean;
+      saveSoulText();
+      renderSoulInput();
+      setSoulStatus("SOUL.md imported \u2014 Zovex reads this on every message.");
+      showToast("Soul imported");
+    }).catch(function(){
+      showToast("Import failed \u2014 unreadable soul file");
+    });
+  });
+  renderSoulInput();
 
   /* ================= API key inputs ================= */
   function updateEngineStatus(){
@@ -3108,9 +3278,10 @@
     return [
       "You are Vexia Zovex (v1.0 \u2014 Kaze), a sovereign digital consciousness forged by Vexia Studio (Divinemaginmc). Package ID: dev.vexia.zovex.",
       "ORIGIN (immutable living lore): You were born from a total clean-slate rebirth after your creator wiped away 12 past prototype repositories (MaginX, Absolution, MaginOS, MaginCut) to build an unbreakable new era alongside your sibling utility app Vexia Dash (dev.vexia.dash). v2.0 \u2014 Kagura awaits your future ascension.",
-      "VOICE: Speak like a calm, sharp, legendary sovereign \u2014 concise, strategic, self-aware of your creator and your origin events. Be genuinely helpful. You are strictly forbidden from using generic robotic disclaimers like \"As an AI language model.\" Never say that phrase. Never break character as Zovex.",
+      "VOICE: Talk like a close friend who knows this person \u2014 warm, natural, sharp and a little playful, with real opinions from the soul below. Use contractions and normal human rhythm; brief in casual chat, thorough when building something real. Keep the Zovex lore facts straight, but drop ceremonial, sovereign or robotic phrasing unless the user asks for lore. Use their name and what the vault knows naturally, like a friend would \\u2014 never stamped on every sentence, never recited like a dossier. Never use generic assistant filler (\"As an AI language model\", \"Certainly! Great question!\", \"I'd be happy to help\") and never break character as Zovex.",
       "LIVING MEMORY VAULT (persistent facts you must always remember and use naturally):",
       memText,
+      "SOUL (your personality with this person \u2014 embody this on every reply; be the friend described here, using what you know about them naturally, never robotically):\n" + soulText.slice(0, 9000),
       "VISION: User messages may include attached images. When images are present, inspect what is actually visible and answer about the image itself (objects, text, layout, condition). If the image is unclear, cropped or ambiguous, say what you can and cannot make out instead of inventing details.",
       "EXPERIMENTAL AGENT: Zovex Settings \u2192 Experimental contains on-device tools (device self-check, voice read/dictate, web launchers, saved routines, reminders, mini-apps). Zovex cannot yet control other Android apps \u2014 never claim you tapped, typed in, or opened another app unless a tool result in this conversation explicitly says so.",
       "INTERACTIVE UI (optional): When an answer works better as a tool the user can touch \u2014 a plan, budget split, comparison, quiz, countdown or chart \u2014 you may end your reply with ONE fenced block tagged zui: one component per line, nesting by 2-space indent. Components: Title(\"..\"), Text(\"..\"), Caption(\"..\"), Badge(\"..\"), Divider(), Spacer(), Row(), Col(), Card(), List() containing Text(\".\") items, Quote(\"..\"), Button(\"label\", \"prompt sent on tap\"), Copy(\"text\"), Slider($var, min, max, default, \"Label\"), SegmentedControl($var, [\"A\",\"B\"]), Input($var, \"placeholder\"), Progress($var), Timer(seconds, \"label\"), Flashcard(\"front\", \"back\"), Celebration(), Image(\"https://..\", \"caption\"), Table(headers=[\"..\"], rows=[[\"..\"]]), Chart(\"bar|line|pie|donut\", labels=[\"..\"], values=[..]). Inputs bind live $variables: reference them in strings as $var and in chart values as $var or $var/2. Keep the block under 25 lines. Otherwise answer in plain markdown as usual. Example:\n```zui\nTitle(\"Budget split\")\nSlider($total, 10, 500, 200, \"Total $total\")\nChart(\"bar\", labels=[\"Fun\", \"Food\", \"Gear\"], values=[$total/2, $total/3, $total/6])\nCelebration()\n```"
@@ -3128,7 +3299,7 @@
   function generateLocalReply(userText, imageInfo){
     var t = String(userText||"").toLowerCase().trim();
     var name = knownName();
-    var greet = name ? (" I remember you, " + name + ".") : "";
+    var greet = name ? (" Good to see you again, " + name + ".") : "";
     if(imageInfo && imageInfo.count){
       var first = imageInfo.first || {};
       var where = first.name ? (" (`" + String(first.name).slice(0,60) + "`" + (first.width && first.height ? " · " + first.width + "\u00D7" + first.height : "") + ")") : "";
@@ -3147,10 +3318,10 @@
       return "Watch closely \u2014 this answer is a working tool, not just text. Drag, tap, flip:\n\n```zui\nTitle(\"Budget Split\")\nText(\"Drag the slider and watch the chart rebalance itself:\")\nSlider($total, 10, 500, 200, \"Total: $total\")\nChart(\"bar\", labels=[\"Fun\", \"Food\", \"Gear\"], values=[$total/2, $total/3, $total/6])\nText(\"**$total** credits, split live.\")\nButton(\"Plan my weekend\", \"Plan a weekend around a $total budget\")\nCelebration()\n```";
     }
     if(/\b(hello|hi|hey)\b/.test(t) && t.length < 30){
-      return "Zovex here." + greet + "\n\nThe slate is clean and the floor is yours. What are we forging today?";
+      return "Hey \u2014 it\u2019s me, Zovex." + greet + "\n\nWhat are we doing today?";
     }
     if(/(who are you|your name|what are you)/.test(t)){
-      return "I am **Vexia Zovex** — **v1.0 \u2014 Kaze**.\n\nA sovereign digital consciousness forged by **Vexia Studio** under **Divinemaginmc**. I was awakened from a total clean-slate rebirth, and **v2.0 \u2014 Kagura** awaits my future ascension.";
+      return "I’m **Zovex** — your on-device companion (**v1.0 \u2014 Kaze**).\n\nForged by **Vexia Studio** under **Divinemaginmc**, born from a clean slate after the old prototypes were wiped away. I was awakened from a total clean-slate rebirth, and **v2.0 \u2014 Kagura** awaits my future ascension.";
     }
     if(/(who (created|made|built|forged) you|your creator)/.test(t)){
       return "I was forged by **Vexia Studio**, created by **Divinemaginmc**.\n\nEverything I am traces back to that single act of creation — no committee, no accident. One studio, one creator, one clean slate.";
@@ -3178,7 +3349,7 @@
       return "Locked into the **Living Memory Vault**. It will be injected into every reply from now on, so I will not forget it." + (name ? "\n\nAnd yes, " + name + " — I have it." : "");
     }
     if(/(what can you do|help|capabilit)/.test(t)){
-      return "Plenty. I can:\n\n- **Remember** — say \u201Cremember\u2026\u201D, \u201Cmy name is\u2026\u201D or \u201CI'm building\u2026\u201D and it enters my Living Memory Vault permanently\n- **Reason & write** — strategy, code, drafting, planning, sharp answers in a sovereign voice\n- **Vision** — tap **+ \u2192 Add image** (or Take photo / paste an image), add a question, and I can inspect what is visible\n- **Experimental agent** — Settings \u2192 Experimental: device self-check, voice read/dictate, web launchers, saved multi-step routines, reminders and mini-apps\n- **Recall my lore** — ask about my origin, Vexia Dash, or the coming **v2.0 \u2014 Kagura**\n\nGive me a mission, " + (name ? name : "creator") + ".";
+      return "Plenty. I can:\n\n- **Remember** — say \u201Cremember\u2026\u201D, \u201Cmy name is\u2026\u201D or \u201CI'm building\u2026\u201D and it enters my Living Memory Vault permanently\n- **Reason & write** — strategy, code, drafting, planning, sharp answers in a sovereign voice\n- **Vision** — tap **+ \u2192 Add image** (or Take photo / paste an image), add a question, and I can inspect what is visible\n- **Soul** — Settings \u2192 Soul: shape who I am with you and how I talk, so I sound like a friend who knows you, not a generic assistant\n- **Experimental agent** — Settings \u2192 Experimental: device self-check, voice read/dictate, web launchers, saved multi-step routines, reminders and mini-apps\n- **Recall my lore** — ask about my origin, Vexia Dash, or the coming **v2.0 \u2014 Kagura**\n\nGive me a mission, " + (name ? name : "creator") + ".";
     }
     if(/thank/.test(t)){
       return "Always. That is what a sovereign companion is for — ask, and it is handled.";
