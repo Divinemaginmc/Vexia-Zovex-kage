@@ -110,6 +110,43 @@
   .orb{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;will-change:transform}
   .orb.orb-dragging{cursor:grabbing}
   .orb.orb-live{animation:none}
+
+  /* ---------- Boot intro (first-launch splash) ---------- */
+  #bootIntro{position:fixed;inset:0;z-index:9999;background:#000;color:#fff;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:opacity .48s ease,transform .48s ease,visibility .48s}
+  #bootIntro.boot-exit{opacity:0;transform:scale(1.05);pointer-events:none;visibility:hidden}
+  #bootIntro canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .boot-scanlines{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.03) 0,rgba(255,255,255,.03) 1px,transparent 1px,transparent 3px);pointer-events:none;z-index:3;mix-blend-mode:overlay}
+  .boot-bar{position:absolute;left:0;right:0;height:11vh;background:#000;z-index:4;pointer-events:none}
+  .boot-bar-top{top:0}
+  .boot-bar-bot{bottom:0}
+  .boot-reticle{position:absolute;left:50%;top:50%;width:min(72vw,420px);height:min(42vw,240px);transform:translate(-50%,-50%) scale(1.25);opacity:0;z-index:5;pointer-events:none;transition:transform .45s cubic-bezier(.16,1,.3,1),opacity .25s ease}
+  .boot-reticle.boot-lock{opacity:.85;transform:translate(-50%,-50%) scale(1)}
+  .boot-reticle::before{content:"";position:absolute;inset:0;border:1.5px solid rgba(13,224,255,.55);clip-path:polygon(0 0,26px 0,26px 3px,3px 3px,3px 26px,0 26px,100% 0,calc(100% - 26px) 0,calc(100% - 26px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 26px,100% 26px,100% 100%,calc(100% - 26px) 100%,calc(100% - 26px) calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) calc(100% - 26px),100% calc(100% - 26px),0 100%,26px 100%,26px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 26px),0 calc(100% - 26px))}
+  .boot-flash{position:absolute;inset:0;background:radial-gradient(circle,rgba(160,245,255,.55),rgba(255,46,173,.18) 55%,transparent 80%);opacity:0;pointer-events:none;z-index:6;transition:opacity .35s ease-out}
+  .boot-flash.boot-hit{opacity:1;transition:none}
+  .boot-stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:7;pointer-events:none;text-align:center;padding:0 20px}
+  .boot-kicker{font-size:clamp(10px,2.2vw,12px);letter-spacing:.65em;text-transform:uppercase;color:#7eeeff;opacity:0;transform:translateY(8px);transition:all .25s ease-out;margin-bottom:10px;padding-left:.65em}
+  .boot-title{font-size:clamp(34px,9vw,78px);font-weight:900;font-style:italic;letter-spacing:.16em;text-transform:uppercase;color:#fff;text-shadow:-3px 0 0 rgba(0,235,255,.85),3px 0 0 rgba(255,42,165,.85),0 0 36px rgba(145,70,255,.7);opacity:0;transform:scale(1.45);transition:transform .28s cubic-bezier(.12,.95,.25,1),opacity .12s ease-out;padding-left:.16em}
+  .boot-sub{margin-top:12px;padding:5px 14px;border-left:2px solid #ff2ea5;border-right:2px solid #0de0ff;font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:rgba(255,255,255,.82);opacity:0;transition:opacity .3s ease .12s}
+  .boot-stage.boot-slam .boot-kicker,.boot-stage.boot-slam .boot-title,.boot-stage.boot-slam .boot-sub{opacity:1;transform:scale(1) translateY(0)}
+  .boot-progress{position:absolute;bottom:11vh;left:0;right:0;height:3px;background:rgba(255,255,255,.1);z-index:12;transition:opacity .4s ease}
+  .boot-progress>div{height:100%;width:0%;background:linear-gradient(90deg,#0de0ff,#9b4dff,#ff2ea5)}
+  .boot-hud{position:absolute;bottom:calc(11vh + 8px);width:100%;text-align:center;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.5);z-index:12;pointer-events:none;transition:opacity .4s ease}
+  #bootIntro.boot-done .boot-progress,#bootIntro.boot-done .boot-hud{opacity:0}
+  .boot-skip{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(11vh + 16px);z-index:13;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(10,10,16,.55);color:rgba(255,255,255,.85);font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:opacity .35s ease}
+  #bootIntro.boot-done .boot-skip{opacity:0;pointer-events:none}
+  .boot-welcome{position:absolute;inset:0;z-index:14;display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;visibility:hidden;transform:translateY(14px) scale(.98);transition:opacity .5s ease,transform .5s cubic-bezier(.16,1,.3,1),visibility .5s}
+  .boot-welcome.boot-show{opacity:1;visibility:visible;transform:none}
+  .boot-card{width:min(100%,380px);text-align:center;padding:30px 26px 24px;border-radius:26px;background:rgba(16,16,22,.62);border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.09);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
+  .boot-card-orb{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;background:radial-gradient(circle at 36% 32%,#7eeeff,#38bdf8 38%,#818cf8 66%,#e879f9 100%);box-shadow:0 0 26px rgba(129,140,248,.55),inset 0 0 14px rgba(255,255,255,.35)}
+  .boot-welcome-title{font-size:23px;font-weight:800;letter-spacing:.02em;margin-bottom:8px}
+  .boot-welcome-sub{font-size:13px;line-height:1.55;color:rgba(255,255,255,.72);margin:0 0 22px}
+  .boot-continue{width:100%;padding:15px 20px;border:none;border-radius:999px;font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#fff;cursor:pointer;background:linear-gradient(90deg,#0891b2,#7c3aed,#db2777);box-shadow:0 10px 30px rgba(147,51,234,.45),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .15s ease}
+  .boot-continue:active{transform:scale(.97)}
+  .boot-row{display:flex;gap:10px;margin-top:12px}
+  .boot-ghost{flex:1;padding:11px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:rgba(255,255,255,.85);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+  .boot-ghost.boot-active{border-color:#0de0ff;color:#7eeeff;background:rgba(13,224,255,.14)}
+  @media (prefers-reduced-motion: reduce){#bootIntro,.boot-reticle,.boot-flash,.boot-welcome{transition:none}}
   .empty-title{margin:0;font-size:31px;font-weight:700;letter-spacing:-.02em}
   .empty-sub{margin:10px 0 0;color:var(--muted);font-size:14px;letter-spacing:.01em}
   .empty-hint{
@@ -537,6 +574,319 @@
 </style>
 </head>
 <body>
+
+  <!-- ===== Boot intro (first-launch splash) ===== -->
+  <div id="bootIntro" role="dialog" aria-label="Vexia Zovex welcome">
+    <canvas id="bootGl"></canvas>
+    <div class="boot-scanlines" aria-hidden="true"></div>
+    <div class="boot-bar boot-bar-top" aria-hidden="true"></div>
+    <div class="boot-bar boot-bar-bot" aria-hidden="true"></div>
+    <div class="boot-reticle" id="bootReticle" aria-hidden="true"></div>
+    <div class="boot-flash" id="bootFlash" aria-hidden="true"></div>
+    <div class="boot-stage" id="bootStage" aria-hidden="true">
+      <div class="boot-kicker">Vexia Studio</div>
+      <div class="boot-title">Vexia Zovex</div>
+      <div class="boot-sub">v1.0 — Kaze</div>
+    </div>
+    <div class="boot-progress" aria-hidden="true"><div id="bootBarFill"></div></div>
+    <div class="boot-hud" id="bootHud" aria-hidden="true">0.0s / 5.0s</div>
+    <button class="boot-skip" id="bootSkip" type="button">Skip</button>
+    <div class="boot-welcome" id="bootWelcome">
+      <div class="boot-card">
+        <div class="boot-card-orb" aria-hidden="true"></div>
+        <div class="boot-welcome-title">Welcome to Vexia Zovex</div>
+        <p class="boot-welcome-sub">Your pocket companion is online.<br>v1.0 — Kaze • Forged by Vexia Studio</p>
+        <button class="boot-continue" id="bootContinue" type="button">Continue →</button>
+        <div class="boot-row">
+          <button class="boot-ghost" id="bootReplay" type="button">↻ Replay intro</button>
+          <button class="boot-ghost" id="bootSound" type="button" aria-pressed="false">♪ Sound off</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ===== Boot intro: 20s first-launch cinematic, then 5s normal boot ===== */
+(function(){
+  var root = document.getElementById("bootIntro");
+  if(!root) return;
+  var canvas = document.getElementById("bootGl");
+  var stage = document.getElementById("bootStage");
+  var reticle = document.getElementById("bootReticle");
+  var flash = document.getElementById("bootFlash");
+  var barFill = document.getElementById("bootBarFill");
+  var hud = document.getElementById("bootHud");
+  var welcome = document.getElementById("bootWelcome");
+  var btnContinue = document.getElementById("bootContinue");
+  var btnReplay = document.getElementById("bootReplay");
+  var btnSound = document.getElementById("bootSound");
+  var btnSkip = document.getElementById("bootSkip");
+
+  var reduced = false;
+  try{ reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(e){}
+
+  /* First launch ever: 20s cinematic. Every launch after: 5s boot. */
+  var INTRO_KEY = "vexia_zovex_intro_seen";
+  var seenIntro = false;
+  try{ seenIntro = localStorage.getItem(INTRO_KEY) === "1"; }catch(e){ seenIntro = true; }
+  var firstRun = !seenIntro;
+  var DURATION = firstRun ? 20.0 : 5.0;
+  var SLAM = firstRun ? 0.40 : 0.34;
+  var LOCK = firstRun ? 0.20 : 0.16;
+  var WHOOSH = firstRun ? 0.31 : 0.27;
+
+  var startTime = performance.now();
+  var slammed = false, whooshed = false, finished = false, dismissed = false, rafId = null;
+  var soundOn = false, audioCtx = null;
+  var hasRaf = typeof window.requestAnimationFrame === "function";
+
+  /* ---- WebGL (own short-lived context, released on dismiss) ---- */
+  var gl = null, uRes = null, uTime = null, uProg = null, uSlam = null;
+  try{ gl = canvas.getContext("webgl", { alpha:false, antialias:true, preserveDrawingBuffer:false }); }catch(e){ gl = null; }
+  var VS = "attribute vec2 a_pos; void main(){ gl_Position = vec4(a_pos, 0.0, 1.0); }";
+  var FS = [
+    "precision highp float;",
+    "uniform vec2 u_res;",
+    "uniform float u_time;",
+    "uniform float u_prog;",
+    "uniform float u_slam;",
+    "float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
+    "float sdHex(vec2 p, float r){",
+    "  const vec3 k = vec3(-0.8660254, 0.5, 0.57735);",
+    "  p = abs(p);",
+    "  p -= 2.0 * min(dot(k.xy, p), 0.0) * k.xy;",
+    "  p -= vec2(clamp(p.x, -k.z * r, k.z * r), r);",
+    "  return length(p) * sign(p.y);",
+    "}",
+    "void main(){",
+    "  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / min(u_res.x, u_res.y);",
+    "  float shakeQ = (u_prog - u_slam) * 14.0;",
+    "  float shakeEnv = exp(-shakeQ * shakeQ);",
+    "  uv += vec2(sin(u_time * 95.0), cos(u_time * 112.0)) * 0.022 * shakeEnv;",
+    "  float fadeIn = smoothstep(0.0, 0.10, u_prog);",
+    "  float fadeOut = 1.0 - smoothstep(0.86, 1.0, u_prog);",
+    "  float r = length(uv);",
+    "  float ang = atan(uv.y, uv.x);",
+    "  vec3 col = vec3(0.0);",
+    "  vec2 cellP = uv * 16.0 + vec2(u_time * 0.22, -u_time * 0.14);",
+    "  float sparkH = hash(floor(cellP));",
+    "  float sparkD = length(fract(cellP) - 0.5);",
+    "  float spark = step(0.992, sparkH) * (1.0 - smoothstep(0.0, 0.42, sparkD)) * (0.35 + 0.65 * (0.5 + 0.5 * sin(u_time * 3.0 + sparkH * 80.0)));",
+    "  col += vec3(0.65, 0.9, 1.0) * spark * (1.0 - smoothstep(0.3, 1.2, r)) * fadeIn * 0.35;",
+    "  float streakSeed = floor(ang * 48.0);",
+    "  float streakRnd = hash(vec2(streakSeed, 1.9));",
+    "  float warp = smoothstep(0.05, 0.45, u_prog) * (1.0 - smoothstep(0.55, 0.95, u_prog));",
+    "  float line = pow(max(0.0, sin(ang * 48.0 + u_time * 2.0)), 18.0) * smoothstep(0.18, 1.1, r) * warp * streakRnd;",
+    "  col += mix(vec3(0.05, 0.85, 1.0), vec3(1.0, 0.18, 0.65), streakRnd) * line * 1.4;",
+    "  float rot = u_time * 0.75 + smoothstep(0.1, 0.45, u_prog) * 2.4;",
+    "  vec2 pRot = mat2(cos(rot), -sin(rot), sin(rot), cos(rot)) * uv;",
+    "  float hexD = abs(sdHex(pRot, 0.34));",
+    "  float hexGlow = exp(-hexD * 55.0) * smoothstep(0.08, 0.35, u_prog);",
+    "  col += vec3(0.1, 0.9, 1.0) * hexGlow * 1.25;",
+    "  float arcMask = step(0.35, sin(ang * 3.0 + u_time * 1.6));",
+    "  float arc = exp(-abs(r - 0.52) * 85.0) * arcMask * smoothstep(0.2, 0.4, u_prog);",
+    "  col += vec3(1.0, 0.2, 0.68) * arc * 0.9;",
+    "  float bAR = smoothstep(u_slam * 0.42, u_slam * 0.98, u_prog) * 1.30;",
+    "  float bAE = 1.0 - smoothstep(u_slam * 0.48, u_slam * 1.08, u_prog);",
+    "  float blastA = exp(-abs(r - bAR) * 26.0) * bAE * 0.85;",
+    "  float bBR = smoothstep(u_slam - 0.04, u_slam + 0.48, u_prog) * 1.45;",
+    "  float bBE = 1.0 - smoothstep(u_slam - 0.02, u_slam + 0.54, u_prog);",
+    "  float blastB = exp(-abs(r - bBR) * 24.0) * bBE * 1.9;",
+    "  float blastM = exp(-abs(r - bBR * 0.8) * 32.0) * bBE * 1.05;",
+    "  col += vec3(0.3, 0.95, 1.0) * (blastA + blastB) + vec3(1.0, 0.18, 0.65) * blastM;",
+    "  float corePulse = 0.22 + 0.08 * sin(u_time * 5.0) + shakeEnv * 0.16;",
+    "  float core = exp(-r * 6.5) * smoothstep(0.0, 0.25, u_prog);",
+    "  col += mix(vec3(0.45, 0.12, 1.0), vec3(0.05, 0.92, 1.0), 0.5 + 0.5 * sin(ang * 2.0 - u_time * 3.0)) * (core + corePulse * exp(-r * 12.0));",
+    "  col += vec3(0.9, 0.98, 1.0) * exp(-r * 22.0) * (0.3 + 0.7 * smoothstep(u_slam - 0.06, u_slam + 0.06, u_prog)) * (1.0 - smoothstep(u_slam + 0.21, u_slam + 0.61, u_prog));",
+    "  col *= (1.0 - smoothstep(0.22, 1.45, r)) * fadeIn * fadeOut;",
+    "  gl_FragColor = vec4(col, 1.0);",
+    "}"
+  ].join("\n");
+  function compileShader(type, src){
+    var sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : null;
+  }
+  if(gl){
+    var vs = compileShader(gl.VERTEX_SHADER, VS);
+    var fs = compileShader(gl.FRAGMENT_SHADER, FS);
+    var prog = (vs && fs) ? gl.createProgram() : null;
+    if(prog){
+      gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+      if(gl.getProgramParameter(prog, gl.LINK_STATUS)){
+        gl.useProgram(prog);
+        var buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+        var aPos = gl.getAttribLocation(prog, "a_pos");
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+        uRes = gl.getUniformLocation(prog, "u_res");
+        uTime = gl.getUniformLocation(prog, "u_time");
+        uProg = gl.getUniformLocation(prog, "u_prog");
+        uSlam = gl.getUniformLocation(prog, "u_slam");
+      } else { gl = null; }
+    } else { gl = null; }
+  }
+  function resize(){
+    if(!gl) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(2, Math.floor(window.innerWidth * dpr));
+    canvas.height = Math.max(2, Math.floor(window.innerHeight * dpr));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+  function drawFrame(total, prog){
+    if(!gl) return;
+    gl.uniform2f(uRes, canvas.width, canvas.height);
+    gl.uniform1f(uTime, total);
+    gl.uniform1f(uProg, Math.max(0, Math.min(1, prog)));
+    gl.uniform1f(uSlam, SLAM);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  /* ---- Procedural SFX (only after the user enables sound) ---- */
+  function ensureAudio(){
+    if(!audioCtx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return false;
+      audioCtx = new AC();
+    }
+    if(audioCtx.state === "suspended") audioCtx.resume();
+    return true;
+  }
+  function boomSfx(vol, dur){
+    if(!soundOn || !ensureAudio()) return;
+    try{
+      var t = audioCtx.currentTime;
+      var osc = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      var lp = audioCtx.createBiquadFilter();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(140, t);
+      osc.frequency.exponentialRampToValueAtTime(30, t + dur * 0.7);
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(420, t);
+      lp.frequency.exponentialRampToValueAtTime(65, t + dur * 0.75);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + dur + 0.05);
+    }catch(e){}
+  }
+  function whooshSfx(){
+    if(!soundOn || !ensureAudio()) return;
+    try{
+      var t = audioCtx.currentTime, dur = 0.85;
+      var len = Math.floor(audioCtx.sampleRate * dur);
+      var buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      var data = buffer.getChannelData(0);
+      for(var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      var src = audioCtx.createBufferSource(); src.buffer = buffer;
+      var bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.4;
+      bp.frequency.setValueAtTime(320, t);
+      bp.frequency.exponentialRampToValueAtTime(3400, t + dur * 0.8);
+      var g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(bp); bp.connect(g); g.connect(audioCtx.destination);
+      src.start(t); src.stop(t + dur + 0.05);
+    }catch(e){}
+  }
+
+  /* ---- Flow ---- */
+  function finishIntro(){
+    if(finished || dismissed) return;
+    finished = true;
+    if(firstRun){ try{ localStorage.setItem(INTRO_KEY, "1"); }catch(e){} }
+    if(rafId !== null && window.cancelAnimationFrame){ cancelAnimationFrame(rafId); rafId = null; }
+    if(gl) drawFrame(DURATION, 1);
+    stage.classList.remove("boot-slam");
+    reticle.classList.remove("boot-lock");
+    if(barFill) barFill.style.width = "100%";
+    root.classList.add("boot-done");
+    welcome.classList.add("boot-show");
+  }
+  function restart(){
+    if(dismissed) return;
+    finished = false; slammed = false; whooshed = false;
+    startTime = performance.now();
+    stage.classList.remove("boot-slam");
+    reticle.classList.remove("boot-lock");
+    flash.classList.remove("boot-hit");
+    welcome.classList.remove("boot-show");
+    root.classList.remove("boot-done");
+    resize();
+    if(gl && hasRaf && rafId === null){ rafId = requestAnimationFrame(frame); }
+    else if(!gl || reduced || !hasRaf){ finished = true; root.classList.add("boot-done"); welcome.classList.add("boot-show"); }
+  }
+  function dismiss(){
+    if(dismissed) return;
+    dismissed = true;
+    boomSfx(0.30, 0.9);
+    flash.classList.add("boot-hit");
+    root.classList.add("boot-exit");
+    window.removeEventListener("resize", resize);
+    setTimeout(function(){
+      if(gl){ try{ var ext = gl.getExtension("WEBGL_lose_context"); if(ext) ext.loseContext(); }catch(e){} }
+      if(root.parentNode) root.parentNode.removeChild(root);
+    }, 520);
+  }
+  function frame(now){
+    rafId = null;
+    if(dismissed) return;
+    var total = (now - startTime) * 0.001;
+    var prog = total / DURATION;
+    if(prog > LOCK && prog < 0.86) reticle.classList.add("boot-lock");
+    if(prog > WHOOSH && !whooshed && prog < 0.86){ whooshed = true; whooshSfx(); }
+    if(prog > SLAM && !slammed && prog < 0.86){
+      slammed = true;
+      stage.classList.add("boot-slam");
+      flash.classList.add("boot-hit");
+      requestAnimationFrame(function(){ flash.classList.remove("boot-hit"); });
+      boomSfx(0.36, 1.15);
+    }
+    if(prog >= 0.86){
+      stage.classList.remove("boot-slam");
+      reticle.classList.remove("boot-lock");
+    }
+    drawFrame(total, prog);
+    if(barFill) barFill.style.width = (Math.min(1, prog) * 100).toFixed(1) + "%";
+    if(hud) hud.textContent = (Math.min(total, DURATION)).toFixed(1) + "s / " + DURATION.toFixed(1) + "s";
+    if(prog >= 1){ finishIntro(); return; }
+    rafId = requestAnimationFrame(frame);
+  }
+
+  if(btnContinue) btnContinue.addEventListener("click", function(ev){ ev.stopPropagation(); dismiss(); });
+  if(btnReplay) btnReplay.addEventListener("click", function(ev){ ev.stopPropagation(); restart(); });
+  if(btnSound) btnSound.addEventListener("click", function(ev){
+    ev.stopPropagation();
+    soundOn = !soundOn;
+    btnSound.textContent = soundOn ? "♪ Sound on" : "♪ Sound off";
+    btnSound.setAttribute("aria-pressed", soundOn ? "true" : "false");
+    btnSound.classList.toggle("boot-active", soundOn);
+    if(soundOn) boomSfx(0.30, 0.9);
+  });
+  if(btnSkip) btnSkip.addEventListener("click", function(ev){ ev.stopPropagation(); finishIntro(); });
+  root.addEventListener("pointerdown", function(ev){
+    if(finished || dismissed) return;
+    if(ev.target && ev.target.closest && ev.target.closest(".boot-welcome, .boot-skip")) return;
+    finishIntro();
+  });
+
+  if(reduced || !gl || !hasRaf){
+    if(!gl) canvas.style.display = "none";
+    if(btnReplay) btnReplay.style.display = "none";
+    finishIntro();
+  } else {
+    rafId = requestAnimationFrame(frame);
+  }
+})();
+</script>
 
   <!-- Liquid-glass refraction filter (progressive enhancement; ignored where unsupported) -->
   <svg class="liquid-filter-defs" width="0" height="0" aria-hidden="true" focusable="false">
