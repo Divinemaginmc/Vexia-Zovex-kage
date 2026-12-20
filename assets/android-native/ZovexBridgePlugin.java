@@ -750,7 +750,7 @@ public class ZovexBridgePlugin extends Plugin implements TextToSpeech.OnInitList
                 if (turn == null) continue;
                 String text = turn.optString("text", "");
                 if (text == null || text.trim().isEmpty()) continue;
-                Content.Role role = "assistant".equals(turn.optString("role", "user"))
+                int role = "assistant".equals(turn.optString("role", "user"))
                     ? Content.Role.MODEL : Content.Role.USER;
                 history.add(new Content.Builder().setRole(role).addPart(new TextPart(text)).build());
             }
