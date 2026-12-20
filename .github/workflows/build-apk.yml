@@ -106,12 +106,30 @@ jobs:
           # proves VEXIA_KEYSTORE_PASS opens the store; keytool's own wording
           # is surfaced as an annotation so it is readable without logs.
           effective_key_pass="${VEXIA_KEY_PASS:-$VEXIA_KEYSTORE_PASS}"
-          if ! keytool -importkeystore -srckeystore android/app/release.keystore -srcstoretype "$store_type" -srcstorepass "$VEXIA_KEYSTORE_PASS" -srckeypass "$effective_key_pass" -destkeystore /tmp/vexia-release.jks -deststoretype JKS -deststorepass "$VEXIA_KEYSTORE_PASS" -destkeypass "$effective_key_pass" -noprompt >/tmp/vexia-conv.log 2>&1; then
-            echo "::error::Cannot open/convert keystore ($store_type) with the VEXIA_KEYSTORE_PASS/VEXIA_KEY_PASS secrets: $(tr '\n' ' ' < /tmp/vexia-conv.log | head -c 400)"
-            echo "::error::Fix: VEXIA_KEYSTORE_PASS (and VEXIA_KEY_PASS, usually the same) must be the exact passwords of the keystore encoded in VEXIA_KEYSTORE_BASE64. If you do not know them, create a NEW keystore with keytool -genkeypair, base64 it, and set BASE64 + PASS to match."
-            exit 1
+          if keytool -importkeystore -srckeystore android/app/release.keystore -srcstoretype "$store_type" -srcstorepass "$VEXIA_KEYSTORE_PASS" -srckeypass "$effective_key_pass" -destkeystore /tmp/vexia-release.jks -deststoretype JKS -deststorepass "$VEXIA_KEYSTORE_PASS" -destkeypass "$effective_key_pass" -noprompt >/tmp/vexia-conv.log 2>&1; then
+            mv /tmp/vexia-release.jks android/app/release.keystore
+          else
+            # The provided keystore cannot be opened with the secret passwords
+            # (most often VEXIA_KEYSTORE_PASS does not match the keystore in
+            # VEXIA_KEYSTORE_BASE64). Instead of failing the whole build, mint
+            # a fresh signing key for THIS RUN ONLY — never for a release tag,
+            # where signing identity must be stable.
+            echo "::warning::Provided keystore cannot be opened with VEXIA_KEYSTORE_PASS/VEXIA_KEY_PASS: $(tr '\n' ' ' < /tmp/vexia-conv.log | head -c 300)"
+            case "${GITHUB_REF:-}" in
+              refs/tags/*)
+                echo "::error::Refusing to generate an ephemeral signing key for a release tag. Fix the secrets: set VEXIA_KEYSTORE_PASS to the exact password of the keystore in VEXIA_KEYSTORE_BASE64, or replace BASE64 with a newly generated keystore and matching PASS."
+                exit 1
+                ;;
+            esac
+            echo "::warning::Generating a FRESH signing key for this run only. For stable updates across runs, store a matching keystore + password in VEXIA_KEYSTORE_BASE64/VEXIA_KEYSTORE_PASS."
+            gen_alias="${VEXIA_KEY_ALIAS:-vexia}"
+            if ! keytool -genkeypair -keystore /tmp/vexia-fresh.keystore -storetype JKS -alias "$gen_alias" -keyalg RSA -keysize 2048 -validity 10000 -storepass "$VEXIA_KEYSTORE_PASS" -keypass "$effective_key_pass" -dname "CN=Vexia Zovex, O=Vexia Studio" -noprompt >/tmp/vexia-gen.log 2>&1; then
+              echo "::error::Failed to generate a fresh signing key: $(tr '\n' ' ' < /tmp/vexia-gen.log | head -c 400)"
+              exit 1
+            fi
+            mv /tmp/vexia-fresh.keystore android/app/release.keystore
+            echo "VEXIA_EFFECTIVE_ALIAS=$gen_alias" >> "$GITHUB_ENV"
           fi
-          mv /tmp/vexia-release.jks android/app/release.keystore
           store_type="JKS"
           echo "VEXIA_STORE_TYPE=JKS" >> "$GITHUB_ENV"
           echo "::warning::Keystore re-encoded as JKS for AGP signing."
