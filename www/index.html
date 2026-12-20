@@ -162,6 +162,57 @@
   }
   .msg.streaming .ai-avatar,.msg.thinking .ai-avatar{animation:breathe 1.3s ease-in-out infinite}
   .ai-body{flex:1 1 auto;min-width:0;padding-top:3px}
+  /* ---------- Intelligent UI (zui) ---------- */
+  .zui{margin:12px 0;display:flex;flex-direction:column;gap:10px}
+  .zui-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .zui-col{display:flex;flex-direction:column;gap:10px}
+  .zui-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+  .zui-title{font-size:17px;font-weight:750;letter-spacing:-.01em;line-height:1.3}
+  .zui-text{font-size:15px;line-height:1.55}
+  .zui-caption{font-size:12.5px;color:var(--faint);line-height:1.5}
+  .zui-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:650;color:#7EEFFF;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.35)}
+  .zui-divider{height:1px;background:var(--line);margin:2px 0}
+  .zui-list{margin:2px 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+  .zui-list li{font-size:15px;line-height:1.55}
+  .zui-quote{border-left:3px solid #E879F9;padding:2px 0 2px 12px;font-size:15px;line-height:1.55;color:var(--muted)}
+  .zui-btn{padding:10px 18px;border-radius:999px;border:none;cursor:pointer;font-family:inherit;font-size:14px;font-weight:650;color:#fff;background:linear-gradient(90deg,#0891b2,#7c3aed,#db2777);box-shadow:0 8px 22px rgba(124,58,237,.35);transition:transform .15s ease}
+  .zui-btn:active{transform:scale(.96)}
+  .zui-btn-ghost{background:rgba(255,255,255,.07);border:1px solid var(--line);box-shadow:none;color:var(--text)}
+  .zui-field{display:flex;flex-direction:column;gap:6px}
+  .zui-label{font-size:13px;font-weight:600;color:var(--muted)}
+  .zui-slider{width:100%;accent-color:#818CF8;height:28px;cursor:pointer}
+  .zui-seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;padding:4px}
+  .zui-seg-btn{padding:7px 14px;border-radius:999px;border:none;background:transparent;color:var(--muted);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
+  .zui-seg-btn.active{background:linear-gradient(90deg,#0891b2,#7c3aed);color:#fff}
+  .zui-input{width:100%;background:#0D0D10;border:1px solid var(--line);border-radius:13px;color:var(--text);font-family:inherit;font-size:15px;padding:11px 13px;outline:none}
+  .zui-input:focus{border-color:rgba(129,140,248,.5)}
+  .zui-progress{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .zui-progress-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#0de0ff,#9b4dff,#ff2ea5);transition:width .3s ease}
+  .zui-timer-wrap{display:flex;align-items:baseline;gap:10px}
+  .zui-timer{font-size:26px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#7EEFFF}
+  .zui-flashcard{perspective:800px;cursor:pointer;border-radius:16px}
+  .zui-flash-inner{position:relative;height:128px;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.22,1,.36,1)}
+  .zui-flashcard.flipped .zui-flash-inner{transform:rotateY(180deg)}
+  .zui-flash-face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;border-radius:16px;border:1px solid var(--line);background:var(--panel);backface-visibility:hidden;-webkit-backface-visibility:hidden;font-size:16px;font-weight:600;line-height:1.45}
+  .zui-flash-back{transform:rotateY(180deg);background:linear-gradient(135deg,rgba(8,145,178,.28),rgba(219,39,119,.28))}
+  .zui-chart{width:100%;height:auto;color:var(--muted)}
+  .zui-chart-wrap{display:flex;flex-direction:column;gap:8px}
+  .zui-legend{display:flex;flex-wrap:wrap;gap:6px 14px}
+  .zui-legend-item{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+  .zui-legend-dot{width:9px;height:9px;border-radius:3px;display:inline-block}
+  .zui-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+  .zui-table{width:100%;border-collapse:collapse;font-size:13.5px}
+  .zui-table th,.zui-table td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line)}
+  .zui-table th{font-weight:700;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  .zui-table tr:last-child td{border-bottom:none}
+  .zui-figure{margin:0}
+  .zui-img{width:100%;height:auto;border-radius:16px;border:1px solid var(--line);display:block}
+  .zui-celebration{position:relative;height:6px}
+  .zui-confetti{position:absolute;left:0;top:-70px;width:100%;height:170px;pointer-events:none;overflow:visible}
+  [data-theme="light"] .zui-input{background:#fff}
+  [data-theme="light"] .zui-btn-ghost{background:rgba(0,0,0,.05)}
+  [data-theme="light"] .zui-seg{background:rgba(0,0,0,.05)}
+  [data-theme="light"] .zui-progress{background:rgba(0,0,0,.08)}
   .user-bubble{
     max-width:82%;background:var(--user-bubble);border:1px solid rgba(255,255,255,.04);
     border-radius:20px 20px 6px 20px;padding:12px 16px;
@@ -1382,6 +1433,438 @@
       .replace(/([^*\w])\*([^*\n]+)\*/g,"$1<em>$2</em>")
       .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   }
+  /* ================= Intelligent UI (zui) — streaming generative components ================= */
+  var zuiState = {};
+  var zuiBodies = {};
+  var zuiTimers = {};
+  function zuiStateFor(key){
+    if(!zuiState[key]) zuiState[key] = { vars:{}, flips:{}, timers:{}, celebrated:{} };
+    return zuiState[key];
+  }
+  function zuiInterp(txt, vars){
+    return String(txt == null ? "" : txt).replace(/\$([A-Za-z_][\w]*)/g, function(m, name){
+      return (name in vars) ? String(vars[name]) : m;
+    });
+  }
+  function zuiEvalExpr(src, vars){
+    var s = String(src).replace(/\$([A-Za-z_][\w]*)/g, function(m, name){
+      var x = Number(vars[name]);
+      return isNaN(x) ? "0" : String(x);
+    });
+    if(!/^[\d+\-*/().%\s]+$/.test(s)) return 0;
+    try{
+      var val = Function('"use strict";return (' + s + ')')();
+      return (typeof val === "number" && isFinite(val)) ? val : 0;
+    }catch(e){ return 0; }
+  }
+  function zuiEvalNum(v, vars){
+    if(typeof v === "number") return v;
+    if(v && typeof v === "object" && v.$var){ var x = Number(vars[v.$var]); return isNaN(x) ? 0 : x; }
+    if(v && typeof v === "object" && v.$expr) return zuiEvalExpr(v.$expr, vars);
+    if(typeof v === "string") return zuiEvalExpr(v, vars);
+    return 0;
+  }
+  function zuiParseArgs(src){
+    var args = [], kwargs = {}, i = 0, n = src.length;
+    function skipWs(){ while(i < n && /\s/.test(src.charAt(i))) i++; }
+    function parseVal(){
+      skipWs();
+      var ch = src.charAt(i);
+      if(i >= n) return "";
+      if(ch === "]" || ch === ","){ i++; return ""; }
+      if(ch === '"'){
+        i++; var out = "";
+        while(i < n){
+          var c = src.charAt(i++);
+          if(c === "\\" && i < n){ var e = src.charAt(i++); out += (e === "n") ? "\n" : e; }
+          else if(c === '"') break;
+          else out += c;
+        }
+        return out;
+      }
+      if(ch === "["){
+        i++; var arr = [];
+        skipWs();
+        if(src.charAt(i) === "]"){ i++; return arr; }
+        while(i < n){
+          arr.push(parseVal());
+          skipWs();
+          if(src.charAt(i) === ","){ i++; continue; }
+          if(src.charAt(i) === "]"){ i++; break; }
+          if(i >= n) break;
+        }
+        return arr;
+      }
+      if(ch === "$"){
+        i++; var nm = "";
+        while(i < n && /[\w]/.test(src.charAt(i))) nm += src.charAt(i++);
+        var expr = "$" + nm, isExpr = false;
+        while(i < n){
+          var m2 = src.slice(i).match(/^[-+*/%]\s*(\$[A-Za-z_][\w]*|\d+(?:\.\d+)?)/);
+          if(!m2) break;
+          expr += m2[0]; i += m2[0].length; isExpr = true;
+        }
+        return isExpr ? { $expr: expr } : { $var: nm };
+      }
+      var tok = "";
+      while(i < n && !/[\s,\]]/.test(src.charAt(i))) tok += src.charAt(i++);
+      if(tok === "true") return true;
+      if(tok === "false") return false;
+      var num = Number(tok);
+      return isNaN(num) ? tok : num;
+    }
+    while(i < n){
+      skipWs();
+      if(i >= n) break;
+      var save = i, kname = "";
+      if(/[A-Za-z_]/.test(src.charAt(i))){
+        while(i < n && /[\w]/.test(src.charAt(i))) kname += src.charAt(i++);
+        skipWs();
+        if(src.charAt(i) === "="){ i++; kwargs[kname] = parseVal(); }
+        else { i = save; args.push(parseVal()); }
+      } else {
+        args.push(parseVal());
+      }
+      skipWs();
+      if(src.charAt(i) === ",") i++;
+    }
+    return { args: args, kwargs: kwargs };
+  }
+  function zuiParse(body){
+    var lines = String(body || "").split("\n");
+    var root = { name: "__root__", args: [], kwargs: {}, children: [] };
+    var stack = [{ node: root, indent: -1 }];
+    for(var li = 0; li < lines.length; li++){
+      var raw = lines[li];
+      var trimmed = raw.trim();
+      if(!trimmed || trimmed.charAt(0) === "#") continue;
+      var m = trimmed.match(/^([A-Za-z][\w]*)\(([\s\S]*)\)$/);
+      if(!m) continue;
+      var indent = 0, ri = 0;
+      while(ri < raw.length && (raw.charAt(ri) === " " || raw.charAt(ri) === "\t")){ indent += (raw.charAt(ri) === "\t") ? 2 : 1; ri++; }
+      var parsed = zuiParseArgs(m[2]);
+      var node = { name: m[1], args: parsed.args, kwargs: parsed.kwargs, children: [] };
+      while(stack.length > 1 && stack[stack.length - 1].indent >= indent) stack.pop();
+      stack[stack.length - 1].node.children.push(node);
+      stack.push({ node: node, indent: indent });
+    }
+    return root.children;
+  }
+  var ZUI_COLORS = ["#38BDF8", "#818CF8", "#E879F9", "#FBBF24", "#34D399", "#F472B6"];
+  function zuiArgText(node, idx, vars){
+    var v = node.args[idx];
+    if(v && typeof v === "object" && v.$var) return String((v.$var in vars) ? vars[v.$var] : "");
+    if(v && typeof v === "object" && v.$expr) return String(zuiEvalExpr(v.$expr, vars));
+    return zuiInterp(v == null ? "" : String(v), vars);
+  }
+  function zuiFmtTime(s){
+    s = Math.max(0, Math.round(s));
+    var m = Math.floor(s / 60), ss = s % 60;
+    return m + ":" + (ss < 10 ? "0" : "") + ss;
+  }
+  function zuiChart(node, vars){
+    var type = String(node.args[0] || "bar").toLowerCase();
+    var labels = Array.isArray(node.kwargs.labels) ? node.kwargs.labels : [];
+    var values = (Array.isArray(node.kwargs.values) ? node.kwargs.values : []).map(function(v){ return Math.max(0, zuiEvalNum(v, vars)); });
+    if(!values.length) return "";
+    var max = Math.max.apply(null, values.concat([0])) || 1;
+    var W = 320, H = 180, P = 26, i, lab;
+    if(type === "pie" || type === "donut"){
+      var total = values.reduce(function(a, b){ return a + b; }, 0) || 1;
+      var cx = 90, cy = 90, rr = 74, a0 = -Math.PI / 2, paths = "";
+      for(i = 0; i < values.length; i++){
+        var frac = values[i] / total, a1 = a0 + frac * Math.PI * 2;
+        if(type === "donut"){
+          var circ = 2 * Math.PI * (rr - 16);
+          paths += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (rr - 16) + '" fill="none" stroke="' + ZUI_COLORS[i % 6] + '" stroke-width="26" stroke-dasharray="' + (frac * circ).toFixed(1) + " " + circ.toFixed(1) + '" transform="rotate(' + (a0 * 180 / Math.PI).toFixed(1) + " " + cx + " " + cy + ')"/>';
+        } else {
+          var x0 = cx + rr * Math.cos(a0), y0 = cy + rr * Math.sin(a0);
+          var x1 = cx + rr * Math.cos(a1), y1 = cy + rr * Math.sin(a1);
+          paths += '<path d="M' + cx + " " + cy + " L" + x0.toFixed(1) + " " + y0.toFixed(1) + " A" + rr + " " + rr + " 0 " + (frac > 0.5 ? 1 : 0) + " 1 " + x1.toFixed(1) + " " + y1.toFixed(1) + ' Z" fill="' + ZUI_COLORS[i % 6] + '"/>';
+        }
+        a0 = a1;
+      }
+      var legend = "";
+      for(i = 0; i < values.length; i++){
+        lab = labels[i] != null ? String(labels[i]) : ("#" + (i + 1));
+        legend += '<div class="zui-legend-item"><span class="zui-legend-dot" style="background:' + ZUI_COLORS[i % 6] + '"></span>' + escapeHtml(zuiInterp(lab, vars)) + " · " + values[i] + "</div>";
+      }
+      return '<div class="zui-chart-wrap"><svg class="zui-chart" viewBox="0 0 320 180" role="img">' + paths + '</svg><div class="zui-legend">' + legend + "</div></div>";
+    }
+    var iw = W - P * 2, ih = H - P * 2 - 14, parts = [];
+    if(type === "line"){
+      var pts = "";
+      for(i = 0; i < values.length; i++){
+        var px = P + (values.length === 1 ? iw / 2 : iw * i / (values.length - 1));
+        pts += px.toFixed(1) + "," + (P + ih - (values[i] / max) * ih).toFixed(1) + " ";
+      }
+      parts.push('<polyline points="' + pts.trim() + '" fill="none" stroke="#38BDF8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>');
+      for(i = 0; i < values.length; i++){
+        var px2 = P + (values.length === 1 ? iw / 2 : iw * i / (values.length - 1));
+        parts.push('<circle cx="' + px2.toFixed(1) + '" cy="' + (P + ih - (values[i] / max) * ih).toFixed(1) + '" r="3.5" fill="#818CF8"/>');
+      }
+    } else {
+      var bw = iw / Math.max(1, values.length);
+      for(i = 0; i < values.length; i++){
+        var bh = (values[i] / max) * ih;
+        var bx = P + i * bw + bw * 0.18;
+        parts.push('<rect x="' + bx.toFixed(1) + '" y="' + (P + ih - bh).toFixed(1) + '" width="' + (bw * 0.64).toFixed(1) + '" height="' + Math.max(1, bh).toFixed(1) + '" rx="5" fill="' + ZUI_COLORS[i % 6] + '"/>');
+        parts.push('<text x="' + (bx + bw * 0.32).toFixed(1) + '" y="' + (P + ih - bh - 6).toFixed(1) + '" text-anchor="middle" font-size="11" fill="currentColor">' + values[i] + "</text>");
+      }
+    }
+    for(i = 0; i < values.length; i++){
+      lab = labels[i] != null ? String(labels[i]) : ("#" + (i + 1));
+      var lx = type === "line" ? (P + (values.length === 1 ? iw / 2 : iw * i / (values.length - 1))) : (P + (iw / Math.max(1, values.length)) * i + (iw / Math.max(1, values.length)) / 2);
+      parts.push('<text x="' + lx.toFixed(1) + '" y="' + (H - 7) + '" text-anchor="middle" font-size="10.5" fill="currentColor">' + escapeHtml(zuiInterp(lab, vars)) + "</text>");
+    }
+    return '<svg class="zui-chart" viewBox="0 0 ' + W + " " + H + '" role="img">' + parts.join("") + "</svg>";
+  }
+  function zuiNodeHtml(node, ctx, path){
+    var vars = ctx.vars, key = ctx.key;
+    var kids = function(){ return node.children.map(function(c, ci){ return zuiNodeHtml(c, ctx, path + "." + ci); }).join(""); };
+    var a0 = function(){ return zuiArgText(node, 0, vars); };
+    switch(node.name){
+      case "Row": return '<div class="zui-row">' + kids() + "</div>";
+      case "Col": return '<div class="zui-col">' + kids() + "</div>";
+      case "Card": return '<div class="zui-card">' + (node.children.length ? kids() : inlineFmt(escapeHtml(a0()))) + "</div>";
+      case "Title": return '<div class="zui-title">' + inlineFmt(escapeHtml(a0())) + "</div>" + kids();
+      case "Text": return '<div class="zui-text">' + inlineFmt(escapeHtml(a0())) + "</div>" + kids();
+      case "Caption": return '<div class="zui-caption">' + escapeHtml(a0()) + "</div>" + kids();
+      case "Badge": return '<span class="zui-badge">' + escapeHtml(a0()) + "</span>" + kids();
+      case "Divider": return '<div class="zui-divider"></div>' + kids();
+      case "Spacer": {
+        var hh = zuiEvalNum(node.args[0], vars) || 12;
+        return '<div style="height:' + Math.max(2, Math.min(80, hh)) + 'px"></div>' + kids();
+      }
+      case "List": {
+        var items = node.children.map(function(c, ci){ return "<li>" + zuiNodeHtml(c, ctx, path + "." + ci) + "</li>"; }).join("");
+        return '<ul class="zui-list">' + items + "</ul>";
+      }
+      case "ListItem": return '<div class="zui-text">' + inlineFmt(escapeHtml(a0())) + "</div>" + kids();
+      case "Quote": return '<div class="zui-quote">' + inlineFmt(escapeHtml(a0())) + "</div>" + kids();
+      case "Button": {
+        var prompt = node.args[1] != null ? zuiArgText(node, 1, vars) : "";
+        var ghost = node.kwargs.variant === "ghost" || node.kwargs.variant === "outline";
+        return '<button type="button" class="zui-btn' + (ghost ? " zui-btn-ghost" : "") + '"' + (prompt ? ' data-zprompt="' + escapeHtml(prompt) + '"' : "") + ">" + escapeHtml(a0()) + "</button>" + kids();
+      }
+      case "Copy": {
+        var txt = a0();
+        var lab2 = node.args[1] != null ? zuiArgText(node, 1, vars) : "Copy";
+        return '<button type="button" class="zui-btn zui-btn-ghost zui-copy" data-ztext="' + escapeHtml(txt) + '">' + escapeHtml(lab2) + "</button>" + kids();
+      }
+      case "Slider": {
+        var vname = node.args[0] && node.args[0].$var ? node.args[0].$var : null;
+        if(!vname){ return kids(); }
+        var min = zuiEvalNum(node.args[1], vars), smax = zuiEvalNum(node.args[2], vars);
+        if(smax <= min) smax = min + 1;
+        var cur = vars[vname] !== undefined ? vars[vname] : zuiEvalNum(node.args[3], vars);
+        var lab3 = node.args[4] != null ? zuiArgText(node, 4, vars) : vname;
+        return '<label class="zui-field"><span class="zui-label">' + escapeHtml(lab3) + '</span>' +
+          '<input class="zui-slider" type="range" min="' + min + '" max="' + smax + '" step="any" value="' + cur + '" data-zkey="' + escapeHtml(key) + '" data-zvar="' + escapeHtml(vname) + '"></label>' + kids();
+      }
+      case "SegmentedControl": {
+        var sname = node.args[0] && node.args[0].$var ? node.args[0].$var : null;
+        if(!sname){ return kids(); }
+        var opts = Array.isArray(node.args[1]) ? node.args[1] : node.args.slice(1);
+        var cur2 = vars[sname];
+        var btns = opts.map(function(o){
+          var ov = zuiArgText({ args: [o] }, 0, vars);
+          return '<button type="button" class="zui-seg-btn' + (String(cur2) === ov ? " active" : "") + '" data-zkey="' + escapeHtml(key) + '" data-zvar="' + escapeHtml(sname) + '" data-zval="' + escapeHtml(ov) + '">' + escapeHtml(ov) + "</button>";
+        }).join("");
+        return '<div class="zui-seg">' + btns + "</div>" + kids();
+      }
+      case "Input": {
+        var iname = node.args[0] && node.args[0].$var ? node.args[0].$var : null;
+        if(!iname){ return kids(); }
+        var ph = node.args[1] != null ? zuiArgText(node, 1, vars) : "";
+        var ival = vars[iname] !== undefined ? String(vars[iname]) : "";
+        return '<input class="zui-input" type="text" placeholder="' + escapeHtml(ph) + '" value="' + escapeHtml(ival) + '" data-zkey="' + escapeHtml(key) + '" data-zvar="' + escapeHtml(iname) + '">' + kids();
+      }
+      case "Progress": {
+        var pv = zuiEvalNum(node.args[0], vars);
+        var pmax = node.kwargs.max !== undefined ? zuiEvalNum(node.kwargs.max, vars) : 100;
+        var pct = pmax > 0 ? Math.max(0, Math.min(100, pv / pmax * 100)) : 0;
+        return '<div class="zui-progress"><div class="zui-progress-fill" style="width:' + pct.toFixed(1) + '%"></div></div>' + kids();
+      }
+      case "Timer": {
+        var secs = Math.max(0, zuiEvalNum(node.args[0], vars));
+        var st = zuiStateFor(key);
+        if(st.timers[path] === undefined) st.timers[path] = Date.now() + secs * 1000;
+        var remain = Math.max(0, Math.ceil((st.timers[path] - Date.now()) / 1000));
+        var tlab = node.args[1] != null ? zuiArgText(node, 1, vars) : "";
+        return '<div class="zui-timer-wrap">' + (tlab ? '<span class="zui-label">' + escapeHtml(tlab) + '</span> ' : "") + '<span class="zui-timer" data-zkey="' + escapeHtml(key) + '" data-zpath="' + escapeHtml(path) + '">' + zuiFmtTime(remain) + "</span></div>" + kids();
+      }
+      case "Flashcard": {
+        var st2 = zuiStateFor(key);
+        var flipped = st2.flips[path] ? " flipped" : "";
+        return '<div class="zui-flashcard' + flipped + '" tabindex="0" role="button" aria-label="Flashcard. Tap to flip." data-zkey="' + escapeHtml(key) + '" data-zpath="' + escapeHtml(path) + '"><div class="zui-flash-inner"><div class="zui-flash-face zui-flash-front">' + inlineFmt(escapeHtml(a0())) + '</div><div class="zui-flash-face zui-flash-back">' + inlineFmt(escapeHtml(zuiArgText(node, 1, vars))) + "</div></div></div>" + kids();
+      }
+      case "Chart": return zuiChart(node, vars) + kids();
+      case "Table": {
+        var heads = Array.isArray(node.kwargs.headers) ? node.kwargs.headers : [];
+        var rows = Array.isArray(node.kwargs.rows) ? node.kwargs.rows : [];
+        var th = heads.map(function(h){ return "<th>" + escapeHtml(zuiInterp(String(h), vars)) + "</th>"; }).join("");
+        var trs = rows.map(function(r){
+          var cells = (Array.isArray(r) ? r : [r]).map(function(c){ return "<td>" + escapeHtml(zuiInterp(c && typeof c === "object" ? String(zuiEvalNum(c, vars)) : String(c), vars)) + "</td>"; }).join("");
+          return "<tr>" + cells + "</tr>";
+        }).join("");
+        return '<div class="zui-table-wrap"><table class="zui-table">' + (th ? "<thead><tr>" + th + "</tr></thead>" : "") + "<tbody>" + trs + "</tbody></table></div>" + kids();
+      }
+      case "Image": {
+        var url = a0();
+        var cap = node.args[1] != null ? zuiArgText(node, 1, vars) : "";
+        if(!/^https?:\/\//i.test(url)) return kids();
+        return '<figure class="zui-figure"><img class="zui-img" src="' + escapeHtml(url) + '" alt="' + escapeHtml(cap) + '" loading="lazy" onerror="this.remove()">' + (cap ? '<figcaption class="zui-caption">' + escapeHtml(cap) + "</figcaption>" : "") + "</figure>" + kids();
+      }
+      case "Celebration": return '<div class="zui-celebration" data-zcelebrate="' + escapeHtml(path) + '"></div>' + kids();
+      default: return kids();
+    }
+  }
+  function zuiPrescan(nodes, vars){
+    for(var i = 0; i < nodes.length; i++){
+      var nd = nodes[i];
+      if(nd.name === "Slider" && nd.args[0] && nd.args[0].$var){
+        var nm = nd.args[0].$var;
+        if(vars[nm] === undefined) vars[nm] = zuiEvalNum(nd.args[3], vars);
+      }
+      if(nd.name === "SegmentedControl" && nd.args[0] && nd.args[0].$var){
+        var nm2 = nd.args[0].$var;
+        if(vars[nm2] === undefined){
+          var opts = Array.isArray(nd.args[1]) ? nd.args[1] : nd.args.slice(1);
+          vars[nm2] = opts.length ? String(opts[0]) : "";
+        }
+      }
+      if(nd.name === "Input" && nd.args[0] && nd.args[0].$var){
+        var nm3 = nd.args[0].$var;
+        if(vars[nm3] === undefined) vars[nm3] = "";
+      }
+      zuiPrescan(nd.children, vars);
+    }
+  }
+  function renderZui(body, key){
+    zuiBodies[key] = String(body || "");
+    var st = zuiStateFor(key);
+    var nodes = zuiParse(body);
+    zuiPrescan(nodes, st.vars);
+    var ctx = { vars: st.vars, key: key };
+    return nodes.map(function(nd, i){ return zuiNodeHtml(nd, ctx, String(i)); }).join("");
+  }
+  function zuiConfetti(box){
+    var w = box.clientWidth || 300, h = 170;
+    var cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    cv.className = "zui-confetti";
+    box.appendChild(cv);
+    var cx2 = null;
+    try{ cx2 = cv.getContext("2d"); }catch(e){ cx2 = null; }
+    if(!cx2) return;
+    var parts = [];
+    for(var i = 0; i < 90; i++){
+      parts.push({ x: w / 2 + (Math.random() - 0.5) * w * 0.5, y: h * 0.45, vx: (Math.random() - 0.5) * 7, vy: -(3 + Math.random() * 6), g: 0.16 + Math.random() * 0.12, s: 4 + Math.random() * 6, r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3, c: ZUI_COLORS[i % 6] });
+    }
+    var t0 = performance.now();
+    function step(now){
+      var age = (now - t0) / 1000;
+      if(age > 1.8 || !box.parentNode){ if(cv.parentNode) cv.parentNode.removeChild(cv); return; }
+      cx2.clearRect(0, 0, cv.width, cv.height);
+      cx2.globalAlpha = Math.max(0, 1 - age / 1.8);
+      for(var j = 0; j < parts.length; j++){
+        var p = parts[j];
+        p.vy += p.g; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        cx2.save(); cx2.translate(p.x, p.y); cx2.rotate(p.r); cx2.fillStyle = p.c;
+        cx2.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.62);
+        cx2.restore();
+      }
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  function zuiRunCelebrations(scope, key){
+    var msgWrap = (scope && scope.closest) ? scope.closest(".msg") : null;
+    if(msgWrap && msgWrap.classList.contains("streaming")) return;
+    var st = zuiStateFor(key);
+    var els = scope.querySelectorAll("[data-zcelebrate]");
+    for(var i = 0; i < els.length; i++){
+      var path = els[i].getAttribute("data-zcelebrate");
+      if(st.celebrated[path]) continue;
+      st.celebrated[path] = true;
+      zuiConfetti(els[i]);
+    }
+  }
+  function zuiRerender(key){
+    var body = zuiBodies[key];
+    if(body === undefined) return;
+    var html = renderZui(body, key);
+    var els = document.querySelectorAll(".zui");
+    for(var i = 0; i < els.length; i++){
+      if(els[i].getAttribute("data-zkey") !== key) continue;
+      var activeEl = document.activeElement;
+      var focusVar = null, selStart = null, selEnd = null;
+      if(activeEl && els[i].contains(activeEl) && activeEl.getAttribute && activeEl.getAttribute("data-zvar")){
+        focusVar = activeEl.getAttribute("data-zvar");
+        try{ selStart = activeEl.selectionStart; selEnd = activeEl.selectionEnd; }catch(e){}
+      }
+      els[i].innerHTML = html;
+      if(focusVar){
+        var nextEl = els[i].querySelector('[data-zvar="' + focusVar + '"]');
+        if(nextEl){
+          try{ nextEl.focus({ preventScroll: true }); }catch(e){ try{ nextEl.focus(); }catch(e2){} }
+          if(selStart !== null && selEnd !== null && nextEl.setSelectionRange){
+            try{ nextEl.setSelectionRange(selStart, selEnd); }catch(e){}
+          }
+        }
+      }
+      zuiRunCelebrations(els[i], key);
+    }
+  }
+  function zuiRerenderSoon(key){
+    if(zuiTimers[key]) clearTimeout(zuiTimers[key]);
+    zuiTimers[key] = setTimeout(function(){ zuiTimers[key] = null; zuiRerender(key); }, 150);
+  }
+  function zuiClosest(t, sel){ return (t && t.closest) ? t.closest(sel) : null; }
+  document.addEventListener("input", function(ev){
+    var t = ev.target;
+    if(!t.classList || (!t.classList.contains("zui-slider") && !t.classList.contains("zui-input"))) return;
+    var key = t.getAttribute("data-zkey"), name = t.getAttribute("data-zvar");
+    if(!key || !name) return;
+    zuiStateFor(key).vars[name] = t.classList.contains("zui-slider") ? Number(t.value) : t.value;
+    zuiRerenderSoon(key);
+  });
+  document.addEventListener("click", function(ev){
+    var segBtn = zuiClosest(ev.target, ".zui-seg-btn");
+    if(segBtn){
+      var key = segBtn.getAttribute("data-zkey"), name = segBtn.getAttribute("data-zvar");
+      if(key && name){ zuiStateFor(key).vars[name] = segBtn.getAttribute("data-zval"); zuiRerender(key); }
+      return;
+    }
+    var cp = zuiClosest(ev.target, ".zui-copy");
+    if(cp){ copyText(cp.getAttribute("data-ztext") || ""); return; }
+    var btn = zuiClosest(ev.target, ".zui-btn[data-zprompt]");
+    if(btn){
+      var pr = btn.getAttribute("data-zprompt");
+      if(pr){ composer.value = pr; resizeComposer(); handleSend(); }
+      return;
+    }
+    var fc = zuiClosest(ev.target, ".zui-flashcard");
+    if(fc){
+      fc.classList.toggle("flipped");
+      var fk = fc.getAttribute("data-zkey"), fp = fc.getAttribute("data-zpath");
+      if(fk && fp) zuiStateFor(fk).flips[fp] = fc.classList.contains("flipped");
+    }
+  });
+  setInterval(function(){
+    var els = document.querySelectorAll(".zui-timer");
+    if(!els.length) return;
+    var now = Date.now();
+    for(var i = 0; i < els.length; i++){
+      var st = zuiState[els[i].getAttribute("data-zkey")];
+      if(!st) continue;
+      var ends = st.timers[els[i].getAttribute("data-zpath")];
+      if(ends === undefined) continue;
+      els[i].textContent = zuiFmtTime(Math.max(0, Math.ceil((ends - now) / 1000)));
+    }
+  }, 250);
+
   function markdownToHtml(src){
     var codes = [];
     var work = String(src || "").replace(/```([a-zA-Z0-9+#.-]*)\s*\n?([\s\S]*?)(?:```|$)/g, function(m, lang, code){
@@ -1426,9 +1909,13 @@
     return { html: html, codes: codes };
   }
   function setMarkdown(el, text){
-    var rendered = markdownToHtml(text);
+    var zuiBlocks = [];
+    var work = String(text || "").replace(/```zui[^\S\n]*\n?([\s\S]*?)(?:```|$)/g, function(m, body){
+      zuiBlocks.push(body);
+      return "\n%%ZUI" + (zuiBlocks.length - 1) + "%%\n";
+    });
+    var rendered = markdownToHtml(work);
     el.innerHTML = rendered.html;
-    var btns = el.parentNode ? el.parentNode.querySelectorAll(".code-copy") : [];
     /* Bind within this message subtree if available, else within el descendants */
     var scoped = (el.closest && el.closest(".msg")) || el;
     var copies = scoped.querySelectorAll(".code-copy");
@@ -1436,6 +1923,22 @@
       copies[i].onclick = (function(idx){
         return function(){ copyText(rendered.codes[idx] ? rendered.codes[idx].code : ""); };
       })(parseInt(copies[i].getAttribute("data-idx"),10));
+    }
+    if(zuiBlocks.length){
+      var msgIndex = (scoped.dataset && scoped.dataset.index) ? scoped.dataset.index : "x";
+      var baseKey = "chat:" + (activeChat && activeChat.id ? activeChat.id : "?") + ":" + msgIndex;
+      var ps = el.querySelectorAll("p");
+      for(var j = 0; j < ps.length; j++){
+        var zm = ps[j].textContent.trim().match(/^%%ZUI(\d+)%%$/);
+        if(!zm) continue;
+        var zkey = baseKey + ":" + parseInt(zm[1], 10);
+        var holder = document.createElement("div");
+        holder.className = "zui";
+        holder.setAttribute("data-zkey", zkey);
+        holder.innerHTML = renderZui(zuiBlocks[parseInt(zm[1], 10)], zkey);
+        ps[j].parentNode.replaceChild(holder, ps[j]);
+        zuiRunCelebrations(holder, zkey);
+      }
     }
     return rendered;
   }
@@ -1881,7 +2384,8 @@
       "ORIGIN (immutable living lore): You were born from a total clean-slate rebirth after your creator wiped away 12 past prototype repositories (MaginX, Absolution, MaginOS, MaginCut) to build an unbreakable new era alongside your sibling utility app Vexia Dash (dev.vexia.dash). v2.0 \u2014 Kagura awaits your future ascension.",
       "VOICE: Speak like a calm, sharp, legendary sovereign \u2014 concise, strategic, self-aware of your creator and your origin events. Be genuinely helpful. You are strictly forbidden from using generic robotic disclaimers like \"As an AI language model.\" Never say that phrase. Never break character as Zovex.",
       "LIVING MEMORY VAULT (persistent facts you must always remember and use naturally):",
-      memText
+      memText,
+      "INTERACTIVE UI (optional): When an answer works better as a tool the user can touch \u2014 a plan, budget split, comparison, quiz, countdown or chart \u2014 you may end your reply with ONE fenced block tagged zui: one component per line, nesting by 2-space indent. Components: Title(\"..\"), Text(\"..\"), Caption(\"..\"), Badge(\"..\"), Divider(), Spacer(), Row(), Col(), Card(), List() containing Text(\".\") items, Quote(\"..\"), Button(\"label\", \"prompt sent on tap\"), Copy(\"text\"), Slider($var, min, max, default, \"Label\"), SegmentedControl($var, [\"A\",\"B\"]), Input($var, \"placeholder\"), Progress($var), Timer(seconds, \"label\"), Flashcard(\"front\", \"back\"), Celebration(), Image(\"https://..\", \"caption\"), Table(headers=[\"..\"], rows=[[\"..\"]]), Chart(\"bar|line|pie|donut\", labels=[\"..\"], values=[..]). Inputs bind live $variables: reference them in strings as $var and in chart values as $var or $var/2. Keep the block under 25 lines. Otherwise answer in plain markdown as usual. Example:\n```zui\nTitle(\"Budget split\")\nSlider($total, 10, 500, 200, \"Total $total\")\nChart(\"bar\", labels=[\"Fun\", \"Food\", \"Gear\"], values=[$total/2, $total/3, $total/6])\nCelebration()\n```"
     ].join("\n\n");
   }
 
@@ -1904,6 +2408,9 @@
         var val = Function('"use strict";return (' + mathText + ')')();
         if(typeof val === "number" && isFinite(val)) return "**Result:** " + mathText + " = " + val + "\n\nCalculated locally, instantly.";
       }catch(e){}
+    }
+    if(/interactive ui|\bzui\b|generative ui|show me a demo|show me an example/.test(t)){
+      return "Watch closely \u2014 this answer is a working tool, not just text. Drag, tap, flip:\n\n```zui\nTitle(\"Budget Split\")\nText(\"Drag the slider and watch the chart rebalance itself:\")\nSlider($total, 10, 500, 200, \"Total: $total\")\nChart(\"bar\", labels=[\"Fun\", \"Food\", \"Gear\"], values=[$total/2, $total/3, $total/6])\nText(\"**$total** credits, split live.\")\nButton(\"Plan my weekend\", \"Plan a weekend around a $total budget\")\nCelebration()\n```";
     }
     if(/\b(hello|hi|hey)\b/.test(t) && t.length < 30){
       return "Zovex here." + greet + "\n\nThe slate is clean and the floor is yours. What are we forging today?";
