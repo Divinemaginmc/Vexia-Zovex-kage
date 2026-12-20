@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Vexia Zovex — v1.0 — Kaze</title>
+<script>
+  /* Apply the saved theme before first paint (default stays OLED dark). */
+  try{ if(localStorage.getItem("vexia_zovex_theme") === "light") document.documentElement.setAttribute("data-theme","light"); }catch(e){}
+</script>
 <style>
   :root{
     --bg:#000000;
@@ -53,6 +57,7 @@
     background:linear-gradient(180deg,#181818,#111111);
     border:1px solid rgba(255,255,255,0.08);
     box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.04);
+    backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);
     transition:background .18s ease,transform .12s ease,border-color .18s ease;
   }
   .icon-btn:active{transform:scale(.94);background:#1E1E1E;border-color:rgba(255,255,255,.14)}
@@ -65,8 +70,9 @@
     position:absolute;left:50%;top:calc(50% + var(--sat) / 2);transform:translate(-50%,-50%);
     display:flex;align-items:center;gap:8px;
     background:var(--panel);border:1px solid var(--line);border-radius:999px;
-    padding:8px 16px 8px 13px;font-size:13.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap;
+    padding:8px 16px 8px 11px;font-size:13.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap;
     box-shadow:0 4px 18px rgba(0,0,0,.45);
+    backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);
   }
   .status-dot{
     width:7px;height:7px;border-radius:50%;background:var(--cyan);flex:0 0 auto;
@@ -74,6 +80,14 @@
     animation:pulseDot 2.2s ease-in-out infinite;
   }
   @keyframes pulseDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+  .header-emblem{
+    position:relative;width:22px;height:22px;flex:0 0 auto;border-radius:50%;overflow:hidden;
+    background:radial-gradient(circle at 36% 32%,rgba(125,230,255,.95),rgba(56,189,248,.5) 45%,rgba(129,140,248,.45) 72%,rgba(129,140,248,.05));
+    box-shadow:0 0 10px rgba(56,189,248,.4);
+  }
+  .header-dot{position:absolute;right:0;bottom:0;width:6px;height:6px;border:1.5px solid var(--panel);box-sizing:content-box}
+  .fluid-emblem{width:100%;height:100%;display:block}
+  html.fluid-ready .header-emblem,html.fluid-ready .drawer-orb,html.fluid-ready .ai-avatar,html.fluid-ready .orb{background:transparent}
 
   /* ---------- Feed ---------- */
   .feed-wrap{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
@@ -83,15 +97,10 @@
     text-align:center;padding:32px 8px 48px;
   }
   .orb{
-    width:96px;height:96px;border-radius:50%;position:relative;margin-bottom:30px;
+    width:96px;height:96px;border-radius:50%;position:relative;margin-bottom:30px;overflow:hidden;
     background:radial-gradient(circle at 36% 32%,rgba(125,230,255,.95),rgba(56,189,248,.55) 38%,rgba(129,140,248,.38) 62%,rgba(129,140,248,0) 74%);
     box-shadow:0 0 44px rgba(56,189,248,.32),0 0 90px rgba(129,140,248,.22),inset 0 0 26px rgba(255,255,255,.14);
     animation:breathe 4.6s ease-in-out infinite;
-  }
-  .orb::after{
-    content:"";position:absolute;inset:34% 34%;border-radius:50%;
-    background:rgba(255,255,255,.92);filter:blur(1px);
-    box-shadow:0 0 18px rgba(255,255,255,.85);
   }
   @keyframes breathe{
     0%,100%{transform:scale(1);opacity:.82}
@@ -113,7 +122,7 @@
   .msg{display:flex;gap:9px;min-width:0}
   .msg.user{justify-content:flex-end}
   .ai-avatar{
-    flex:0 0 auto;width:28px;height:28px;border-radius:50%;margin-top:3px;
+    flex:0 0 auto;width:28px;height:28px;border-radius:50%;margin-top:3px;overflow:hidden;
     background:radial-gradient(circle at 36% 32%,rgba(125,230,255,.95),rgba(56,189,248,.5) 45%,rgba(129,140,248,.45) 72%,rgba(129,140,248,.05));
     box-shadow:0 0 12px rgba(56,189,248,.35);
   }
@@ -132,7 +141,7 @@
   .md ul,.md ol{margin:0 0 13px;padding-left:20px}
   .md li{margin:6px 0}
   .md blockquote{margin:0 0 12px;padding:2px 0 2px 13px;border-left:3px solid rgba(129,140,248,.55);color:var(--muted)}
-  .md strong{font-weight:650;color:#fff}
+  .md strong{font-weight:650;color:var(--text)}
   .md a{color:var(--cyan);text-decoration:none}
   .md a:hover{text-decoration:underline}
   .md code{
@@ -227,11 +236,11 @@
   }
   .send-btn:active{transform:scale(.93)}
   .send-btn.ready{
-    background:var(--text);color:#000;
+    background:var(--text);color:var(--bg);
     box-shadow:0 0 14px rgba(244,244,245,.45),0 0 26px rgba(56,189,248,.3);
   }
   .send-btn .stop-square{display:none;width:12px;height:12px;border-radius:3px;background:#000}
-  .send-btn.stop-mode{background:var(--text);color:#000;box-shadow:0 0 14px rgba(56,189,248,.35)}
+  .send-btn.stop-mode{background:var(--text);color:var(--bg);box-shadow:0 0 14px rgba(56,189,248,.35)}
   .send-btn.stop-mode .send-arrow{display:none}
   .send-btn.stop-mode .stop-square{display:block}
 
@@ -254,7 +263,7 @@
   .drawer-head{padding:16px 16px 10px}
   .drawer-brand{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:0 2px}
   .drawer-orb{
-    width:32px;height:32px;border-radius:50%;flex:0 0 auto;
+    width:32px;height:32px;border-radius:50%;flex:0 0 auto;overflow:hidden;
     background:radial-gradient(circle at 36% 32%,rgba(125,230,255,.95),rgba(56,189,248,.5) 45%,rgba(129,140,248,.45) 72%,rgba(129,140,248,.05));
     box-shadow:0 0 14px rgba(56,189,248,.35);
   }
@@ -357,7 +366,7 @@
   .memory-add-row input:focus{border-color:rgba(56,189,248,.45)}
   .memory-add-row input::placeholder{color:var(--faint)}
   .btn-primary{
-    flex:0 0 auto;background:var(--text);color:#000;border-radius:13px;
+    flex:0 0 auto;background:var(--text);color:var(--bg);border-radius:13px;
     padding:0 19px;font-size:14px;font-weight:680;min-height:46px;
     transition:transform .12s,box-shadow .2s;
     box-shadow:0 0 12px rgba(244,244,245,.18);
@@ -435,6 +444,65 @@
   .toast.show{opacity:1;transform:translate(-50%,0)}
   .toast .t-dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px rgba(56,189,248,.8);flex:0 0 auto}
 
+  /* ---------- Theme toggle + light theme (default stays pure OLED dark) ---------- */
+  .theme-toggle-btn{
+    width:40px;height:40px;flex:0 0 auto;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(180deg,#181818,#111111);
+    border:1px solid rgba(255,255,255,0.08);color:var(--muted);
+    box-shadow:0 4px 14px rgba(0,0,0,.4);
+    transition:background .18s ease,color .18s ease,transform .12s ease;
+  }
+  .theme-toggle-btn:active{transform:scale(.94);background:#1E1E1E;color:var(--text)}
+  .theme-toggle-btn .icon-moon{display:none}
+  [data-theme="light"] .theme-toggle-btn .icon-moon{display:block}
+  [data-theme="light"] .theme-toggle-btn .icon-sun{display:none}
+
+  :root[data-theme="light"]{
+    --bg:#EEF0F4; --panel:#FFFFFF; --pill:#FFFFFF; --user-bubble:#E9E9EF;
+    --line:rgba(0,0,0,0.08); --line-strong:rgba(0,0,0,0.16);
+    --text:#121216; --muted:#5B5B64; --faint:#8B8B93;
+  }
+  [data-theme="light"] .topbar{background:rgba(255,255,255,.78)}
+  [data-theme="light"] .icon-btn{background:linear-gradient(180deg,#FFFFFF,#ECECF0);border-color:rgba(0,0,0,.08);box-shadow:0 6px 18px rgba(20,20,40,.12),inset 0 1px 0 rgba(255,255,255,.9)}
+  [data-theme="light"] .icon-btn:active{background:#E2E2E8}
+  [data-theme="light"] .header-pill{background:rgba(255,255,255,.85);box-shadow:0 6px 20px rgba(20,20,40,.12)}
+  [data-theme="light"] .header-dot{border-color:#FFFFFF}
+  [data-theme="light"] .hint-chip{background:rgba(0,0,0,.04)}
+  [data-theme="light"] .hint-chip:active{background:rgba(0,0,0,.07)}
+  [data-theme="light"] .action-btn:hover{background:rgba(0,0,0,.06)}
+  [data-theme="light"] .action-btn:active{background:rgba(0,0,0,.09)}
+  [data-theme="light"] .input-dock{background:linear-gradient(to top,rgba(238,240,244,.95) 55%,rgba(238,240,244,0))}
+  [data-theme="light"] .input-pill{background:#FFFFFF;box-shadow:0 14px 36px rgba(20,20,40,.14)}
+  [data-theme="light"] .plus-btn{background:rgba(0,0,0,.04)}
+  [data-theme="light"] .plus-btn:active,[data-theme="light"] .plus-btn.open{background:rgba(0,0,0,.08)}
+  [data-theme="light"] .plus-popover{background:#FFFFFF;box-shadow:0 14px 38px rgba(20,20,40,.18)}
+  [data-theme="light"] .plus-item:hover,[data-theme="light"] .plus-item:active{background:rgba(0,0,0,.05)}
+  [data-theme="light"] .send-btn{background:#E4E4EA;color:#9A9AA3}
+  [data-theme="light"] .send-btn .stop-square{background:var(--bg)}
+  [data-theme="light"] .drawer{box-shadow:18px 0 44px rgba(20,20,40,.18)}
+  [data-theme="light"] #chatSearch,[data-theme="light"] .memory-add-row input,[data-theme="light"] .key-input input,[data-theme="light"] .pin-card input{background:#F1F1F4}
+  [data-theme="light"] .chat-item.active{background:rgba(0,0,0,.06)}
+  [data-theme="light"] .chat-item:hover{background:rgba(0,0,0,.04)}
+  [data-theme="light"] .chat-del:active{background:rgba(0,0,0,.05)}
+  [data-theme="light"] .settings-open-btn{background:#F1F1F4}
+  [data-theme="light"] .settings-open-btn:active{background:#E4E4EA}
+  [data-theme="light"] .settings-sheet{background:#F4F4F7}
+  [data-theme="light"] .settings-head{background:rgba(255,255,255,.88)}
+  [data-theme="light"] .close-btn{background:#FFFFFF}
+  [data-theme="light"] .card p{color:#2A2A30}
+  [data-theme="light"] .lore-val{color:#1B1B20}
+  [data-theme="light"] .memory-card{background:#F6F6F8}
+  [data-theme="light"] .memory-card p{color:#1B1B20}
+  [data-theme="light"] .memory-del:active{background:rgba(0,0,0,.05)}
+  [data-theme="light"] .btn-secondary{background:#FFFFFF}
+  [data-theme="light"] .btn-secondary:active{background:#ECECF0}
+  [data-theme="light"] .pin-card{background:#FFFFFF}
+  [data-theme="light"] .toast{background:#141416;color:#F4F4F5;border-color:rgba(255,255,255,.14)}
+  [data-theme="light"] .settings-foot{color:var(--faint)}
+  [data-theme="light"] .theme-toggle-btn{background:linear-gradient(180deg,#FFFFFF,#ECECF0);border-color:rgba(0,0,0,.08);color:var(--muted);box-shadow:0 4px 14px rgba(20,20,40,.1)}
+  [data-theme="light"] .theme-toggle-btn:active{background:#E2E2E8;color:var(--text)}
+
   @media (min-width:640px){
     .user-bubble{max-width:72%}
     .empty-title{font-size:36px}
@@ -453,7 +521,7 @@
       <span></span><span></span>
     </button>
     <button class="header-pill" id="pillBtn" aria-label="Zovex, version Kaze. Open Zovex Settings">
-      <span class="status-dot" aria-hidden="true"></span>
+      <span class="header-emblem" aria-hidden="true"><canvas class="fluid-emblem" width="44" height="44"></canvas><span class="status-dot header-dot"></span></span>
       <span>Zovex • Kaze</span>
     </button>
     <button class="icon-btn new-chat-btn" id="newChatBtn" aria-label="Start new chat">+</button>
@@ -463,7 +531,7 @@
   <main class="feed-wrap" id="feedWrap">
     <div class="feed">
       <section class="empty-state" id="emptyState">
-        <div class="orb" aria-hidden="true"></div>
+        <div class="orb" aria-hidden="true"><canvas class="fluid-emblem" width="192" height="192"></canvas></div>
         <h1 class="empty-title">Vexia Zovex</h1>
         <p class="empty-sub">v1.0 — Kaze • Forged by Vexia Studio</p>
         <div class="empty-hint" id="emptyHints">
@@ -506,7 +574,7 @@
   <aside class="drawer" id="drawer" aria-label="Conversations and settings">
     <div class="drawer-head">
       <div class="drawer-brand">
-        <div class="drawer-orb" aria-hidden="true"></div>
+        <div class="drawer-orb" aria-hidden="true"><canvas class="fluid-emblem" width="64" height="64"></canvas></div>
         <div>
           <div class="drawer-brand-name">Vexia Zovex</div>
           <div class="drawer-brand-sub">v1.0 — Kaze • dev.vexia.zovex</div>
@@ -520,6 +588,10 @@
     <nav class="chat-list" id="chatList" aria-label="Saved conversations"></nav>
     <div class="drawer-footer">
       <span class="studio">Vexia Studio</span>
+      <button class="theme-toggle-btn" id="themeToggleBtn" aria-label="Switch to light theme" title="Light theme">
+        <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
       <button class="settings-open-btn" id="settingsBtn">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         Zovex Settings
@@ -956,6 +1028,10 @@
     var avatar = document.createElement("div");
     avatar.className = "ai-avatar";
     avatar.setAttribute("aria-hidden","true");
+    var emblemCanvas = document.createElement("canvas");
+    emblemCanvas.width = 56; emblemCanvas.height = 56; emblemCanvas.className = "fluid-emblem";
+    avatar.appendChild(emblemCanvas);
+    paintEmblem(emblemCanvas);
     var body = document.createElement("div");
     body.className = "ai-body";
     var md = document.createElement("div");
@@ -1020,8 +1096,9 @@
     var wrap = document.createElement("div");
     wrap.className = "msg assistant thinking";
     wrap.id = "thinkingMsg";
-    wrap.innerHTML = '<div class="ai-avatar" aria-hidden="true"></div><div class="ai-body"><span class="thinking-label">Zovex is thinking</span><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>';
+    wrap.innerHTML = '<div class="ai-avatar" aria-hidden="true"><canvas class="fluid-emblem" width="56" height="56"></canvas></div><div class="ai-body"><span class="thinking-label">Zovex is thinking</span><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>';
     messagesEl.appendChild(wrap);
+    paintEmblem(wrap.querySelector("canvas.fluid-emblem"));
     updateEmptyState();
     scrollFeed();
   }
@@ -1748,6 +1825,174 @@
     else if(drawerEl.classList.contains("open")) closeDrawer();
     else closePlusPopover();
   });
+
+  /* ================= Fluid emblem (Canvas 2D shared sprite) ================= */
+  /* One 256px iridescent liquid sprite is rendered per frame and blitted into
+     every emblem canvas (header pill, drawer avatar, empty orb, message
+     avatars) — cheap on Android WebView, zero dependencies. If Canvas 2D is
+     unavailable the CSS gradient orbs underneath remain as the fallback. */
+  var fluidSprite = document.createElement("canvas");
+  fluidSprite.width = 256; fluidSprite.height = 256;
+  var fluidCtx = null;
+  try{ fluidCtx = fluidSprite.getContext("2d"); }catch(e){}
+  var fluidReduced = false;
+  try{ fluidReduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(e){}
+  var fluidTime = 1.2, fluidSpeed = 1, fluidRAF = null, fluidLastTs = 0;
+
+  function fluidBlobPath(ctx, t){
+    var cx = 128, cy = 128, pts = [], i, ang, r;
+    var breathe = 1 + 0.02 * Math.sin(t * 0.9);
+    for(i = 0; i < 48; i++){
+      ang = (i / 48) * Math.PI * 2;
+      r = 106 * breathe * (1 + 0.045 * Math.sin(3 * ang + t * 1.6) + 0.03 * Math.sin(5 * ang - t * 2.2) + 0.018 * Math.sin(8 * ang + t * 3.0));
+      pts.push([cx + Math.cos(ang) * r, cy + Math.sin(ang) * r]);
+    }
+    ctx.beginPath();
+    var last = pts[pts.length - 1];
+    ctx.moveTo((last[0] + pts[0][0]) / 2, (last[1] + pts[0][1]) / 2);
+    for(i = 0; i < pts.length; i++){
+      var p = pts[i], q = pts[(i + 1) % pts.length];
+      ctx.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+    }
+    ctx.closePath();
+  }
+
+  function drawFluidSprite(t, speed){
+    if(!fluidCtx) return false;
+    var ctx = fluidCtx, S = 256, cx = 128, cy = 128;
+    ctx.clearRect(0, 0, S, S);
+    ctx.save();
+    fluidBlobPath(ctx, t);
+    ctx.clip();
+    var a = t * 0.3;
+    var grad = ctx.createLinearGradient(
+      cx + Math.cos(a) * 175, cy + Math.sin(a) * 175,
+      cx - Math.cos(a) * 175, cy - Math.sin(a) * 175
+    );
+    grad.addColorStop(0, "#22D3EE");
+    grad.addColorStop(0.28, "#818CF8");
+    grad.addColorStop(0.52, "#E879F9");
+    grad.addColorStop(0.76, "#FB7185");
+    grad.addColorStop(1, "#FBBF24");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, S, S);
+    var ribbons = [
+      ["rgba(34,211,238,0.55)", 30, 1.0],
+      ["rgba(232,121,249,0.50)", 24, 1.4],
+      ["rgba(251,191,36,0.45)", 20, 1.9],
+      ["rgba(129,140,248,0.50)", 34, 0.8]
+    ];
+    ctx.globalCompositeOperation = "screen";
+    ctx.lineCap = "round";
+    for(var i = 0; i < ribbons.length; i++){
+      var rb = ribbons[i];
+      ctx.beginPath();
+      for(var x = -10; x <= S + 10; x += 8){
+        var y = cy + (i - 1.5) * 34 + Math.sin(x * 0.022 + t * rb[2] * speed + i * 1.7) * 26 + Math.sin(x * 0.008 - t * 0.7) * 14;
+        if(x === -10) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = rb[0];
+      ctx.lineWidth = rb[1];
+      ctx.stroke();
+    }
+    var sx = cx - 48 + Math.sin(t * 0.7) * 12, sy = cy - 58 + Math.cos(t * 0.5) * 8;
+    var sheen = ctx.createRadialGradient(sx, sy, 4, sx, sy, 105);
+    sheen.addColorStop(0, "rgba(255,255,255,0.55)");
+    sheen.addColorStop(0.45, "rgba(255,255,255,0.16)");
+    sheen.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, S, S);
+    if(speed > 1.05){
+      var pulse = Math.min(1, (speed - 1) / 1.6) * (0.5 + 0.5 * Math.sin(t * 3.2));
+      var glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, 150);
+      glow.addColorStop(0, "rgba(255,255,255," + (0.16 * pulse).toFixed(3) + ")");
+      glow.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, S, S);
+    }
+    ctx.restore();
+    fluidBlobPath(ctx, t);
+    var edge = ctx.createLinearGradient(0, 12, 0, S - 12);
+    edge.addColorStop(0, "rgba(255,255,255,0.5)");
+    edge.addColorStop(0.35, "rgba(255,255,255,0.08)");
+    edge.addColorStop(1, "rgba(0,0,0,0.16)");
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    return true;
+  }
+
+  function paintEmblem(canvas){
+    if(!canvas || !fluidCtx) return;
+    var cctx = null;
+    try{ cctx = canvas.getContext("2d"); }catch(e){}
+    if(!cctx) return;
+    cctx.clearRect(0, 0, canvas.width, canvas.height);
+    cctx.drawImage(fluidSprite, 0, 0, canvas.width, canvas.height);
+  }
+  function paintAllEmblems(){
+    var list = document.querySelectorAll("canvas.fluid-emblem");
+    for(var i = 0; i < list.length; i++) paintEmblem(list[i]);
+  }
+  function fluidIsThinking(){
+    return document.body.classList.contains("thinking") || !!document.querySelector(".msg.streaming, .msg.thinking");
+  }
+  function fluidFrame(ts){
+    fluidRAF = null;
+    if(fluidReduced || document.hidden) return;
+    if(fluidLastTs && ts - fluidLastTs < (fluidSpeed > 1.8 ? 16 : 33)){
+      fluidRAF = requestAnimationFrame(fluidFrame);
+      return;
+    }
+    var dt = fluidLastTs ? Math.min(0.1, (ts - fluidLastTs) / 1000) : 0.016;
+    fluidLastTs = ts;
+    var target = fluidIsThinking() ? 2.6 : 1;
+    fluidSpeed += (target - fluidSpeed) * 0.05;
+    fluidTime += dt * fluidSpeed;
+    if(drawFluidSprite(fluidTime, fluidSpeed)) paintAllEmblems();
+    fluidRAF = requestAnimationFrame(fluidFrame);
+  }
+  function startFluid(){
+    if(fluidReduced || !fluidCtx || fluidRAF !== null || document.hidden) return;
+    fluidLastTs = 0;
+    fluidRAF = requestAnimationFrame(fluidFrame);
+  }
+  function stopFluid(){
+    if(fluidRAF !== null){ cancelAnimationFrame(fluidRAF); fluidRAF = null; }
+  }
+  document.addEventListener("visibilitychange", function(){
+    if(document.hidden) stopFluid(); else startFluid();
+  });
+  if(fluidCtx && drawFluidSprite(fluidTime, 1)){
+    document.documentElement.classList.add("fluid-ready");
+    paintAllEmblems();
+    startFluid();
+  }
+
+  /* ================= Theme toggle (dark OLED default) ================= */
+  var themeToggleBtn = $("themeToggleBtn");
+  function currentTheme(){
+    return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  }
+  function syncThemeBtn(){
+    if(!themeToggleBtn) return;
+    var light = currentTheme() === "light";
+    themeToggleBtn.setAttribute("aria-label", light ? "Switch to dark theme" : "Switch to light theme");
+    themeToggleBtn.title = light ? "Dark theme" : "Light theme";
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if(meta) meta.setAttribute("content", light ? "#EEF0F4" : "#000000");
+  }
+  if(themeToggleBtn){
+    themeToggleBtn.addEventListener("click", function(){
+      var next = currentTheme() === "light" ? "dark" : "light";
+      if(next === "light") document.documentElement.setAttribute("data-theme", "light");
+      else document.documentElement.removeAttribute("data-theme");
+      try{ localStorage.setItem("vexia_zovex_theme", next); }catch(e){}
+      syncThemeBtn();
+      showToast(next === "light" ? "Light theme" : "Dark theme");
+    });
+    syncThemeBtn();
+  }
 
   /* ================= Init ================= */
   geminiKeyInput.value = apiKeys.gemini || "";
