@@ -5531,6 +5531,123 @@
     }
     return null;
   }
+  /* ================= Local AI image making (offline HTML/SVG art) ================= */
+  function isImageMakingRequest(text){
+    var s = String(text || "").toLowerCase();
+    if(!s) return false;
+    var verb = /\b(make|create|draw|design|generate|paint|build|render)\b/;
+    var noun = /\b(images?|pictures?|art|poster|logo|drawing|illustration|artwork)\b/;
+    var subject = /\b(sun|moon|star|heart|flower|cat|mountain|mountains|ocean|house|landscape|scene|sunset|sunrise)\b/;
+    if(verb.test(s) && (noun.test(s) || subject.test(s))) return true;
+    if(/\busing html\b/.test(s) && (noun.test(s) || subject.test(s) || verb.test(s))) return true;
+    if(/\bhtml\b/.test(s) && noun.test(s) && verb.test(s)) return true;
+    return false;
+  }
+  function isImageRefinement(text){
+    var s = String(text || "").toLowerCase();
+    return s.length <= 90 && /\b(sun|moon|star|round|circle|square|pink|red|blue|green|purple|violet|orange|yellow|gold|cyan|magenta|color|colour|colored|coloured|bigger|smaller|larger|background|sky|add|change|make it)\b/.test(s);
+  }
+  function hasAiHtmlFence(text){
+    return /```(html|svg)[\s\S]*?(<svg|<canvas|<!doctype|<html)/i.test(String(text || ""));
+  }
+  function escapeXmlText(t){
+    return String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function buildLocalAiHtmlDocument(requestText){
+    var s = String(requestText || "").toLowerCase();
+    var COLOR_MAP = {
+      pink: "#f472b6", rose: "#fb7185", red: "#ef4444", orange: "#fb923c", sunset: "#fb7185",
+      purple: "#a78bfa", violet: "#8b5cf6", blue: "#38bdf8", cyan: "#22d3ee", teal: "#2dd4bf",
+      green: "#4ade80", gold: "#fbbf24", yellow: "#facc15", white: "#f8fafc", black: "#e2e8f0",
+      magenta: "#e879f9"
+    };
+    var SECONDARY = { pink: "#9d174d", rose: "#9f1239", red: "#7f1d1d", orange: "#9a3412", sunset: "#9d174d", purple: "#4c1fab", violet: "#4c1fab", blue: "#1e3a8a", cyan: "#164e63", teal: "#134e4a", green: "#14532d", gold: "#92400e", yellow: "#854d0e", white: "#334155", black: "#334155", magenta: "#701a75" };
+    var primary = "#22d3ee", primaryName = "";
+    var bestIdx = Infinity;
+    Object.keys(COLOR_MAP).forEach(function(name){
+      var idx = s.indexOf(name);
+      if(idx >= 0 && idx < bestIdx){ bestIdx = idx; primary = COLOR_MAP[name]; primaryName = name; }
+    });
+    var secondary = SECONDARY[primaryName] || "#155e75";
+    var subject = "orb";
+    ["sun", "moon", "star", "heart", "mountain", "ocean", "flower", "house", "cat"].forEach(function(k){
+      if(subject !== "orb") return;
+      if(k === "mountain"){ if(/\b(mountain|mountains|landscape|hill|hills)\b/.test(s)) subject = "mountain"; }
+      else if(k === "ocean"){ if(/\b(ocean|sea|wave|waves|beach)\b/.test(s)) subject = "ocean"; }
+      else if(new RegExp("\\b" + k + "\\b").test(s)) subject = k;
+    });
+    if(/\b(sunset|sunrise)\b/.test(s) && subject === "orb") subject = "sun";
+    var labelWord = { sun: "Sun", moon: "Moon", star: "Star", heart: "Heart", mountain: "Mountains", ocean: "Ocean", flower: "Flower", house: "House", cat: "Cat", orb: "Zovex Art" }[subject];
+    var label = (primaryName && primaryName !== "sunset" ? primaryName.charAt(0).toUpperCase() + primaryName.slice(1) + " " : "") + labelWord;
+    var stars = "";
+    if(/\b(night|dark|star|stars|space|galaxy|moon)\b/.test(s) || subject === "moon" || subject === "star"){
+      for(var si = 0; si < 28; si++){
+        var sx = (si * 173) % 770 + 15, sy = (si * 97) % 370 + 20, sr = (si % 3) + 1;
+        stars += "<circle cx=\"" + sx + "\" cy=\"" + sy + "\" r=\"" + sr + "\" fill=\"#ffffff\" opacity=\"" + (0.35 + (si % 5) * 0.12).toFixed(2) + "\"/>";
+      }
+    }
+    var art = "";
+    if(subject === "sun" || subject === "orb"){
+      var rays = "";
+      for(var ri = 0; ri < 12; ri++){
+        var ang = ri * Math.PI / 6;
+        var x1 = 400 + Math.cos(ang) * 112, y1 = 272 + Math.sin(ang) * 112;
+        var x2 = 400 + Math.cos(ang) * 148, y2 = 272 + Math.sin(ang) * 148;
+        rays += "<line x1=\"" + x1.toFixed(1) + "\" y1=\"" + y1.toFixed(1) + "\" x2=\"" + x2.toFixed(1) + "\" y2=\"" + y2.toFixed(1) + "\" stroke=\"" + primary + "\" stroke-width=\"11\" stroke-linecap=\"round\" opacity=\"0.9\"/>";
+      }
+      art = rays + "<circle cx=\"400\" cy=\"272\" r=\"150\" fill=\"url(#glow)\"/><circle cx=\"400\" cy=\"272\" r=\"96\" fill=\"" + primary + "\"/><circle cx=\"372\" cy=\"242\" r=\"38\" fill=\"#ffffff\" opacity=\"0.20\"/>";
+    }else if(subject === "moon"){
+      art = "<circle cx=\"400\" cy=\"272\" r=\"160\" fill=\"url(#glow)\"/><mask id=\"cm\"><circle cx=\"400\" cy=\"272\" r=\"112\" fill=\"#ffffff\"/><circle cx=\"458\" cy=\"244\" r=\"98\" fill=\"#000000\"/></mask><circle cx=\"400\" cy=\"272\" r=\"112\" fill=\"" + primary + "\" mask=\"url(#cm)\"/>";
+    }else if(subject === "star"){
+      var pts = "";
+      for(var pi = 0; pi < 10; pi++){
+        var pa = -Math.PI / 2 + pi * Math.PI / 5;
+        var pr2 = pi % 2 === 0 ? 150 : 62;
+        pts += (400 + Math.cos(pa) * pr2).toFixed(1) + "," + (272 + Math.sin(pa) * pr2).toFixed(1) + " ";
+      }
+      art = "<circle cx=\"400\" cy=\"272\" r=\"170\" fill=\"url(#glow)\"/><polygon points=\"" + pts.trim() + "\" fill=\"" + primary + "\" stroke=\"#ffffff\" stroke-opacity=\"0.35\" stroke-width=\"4\" stroke-linejoin=\"round\"/>";
+    }else if(subject === "heart"){
+      art = "<circle cx=\"400\" cy=\"285\" r=\"165\" fill=\"url(#glow)\"/><g transform=\"translate(400,300) scale(5.2)\"><path d=\"M0,28 C-46,-24 -104,16 0,96 C104,16 46,-24 0,28 Z\" fill=\"" + primary + "\"/><ellipse cx=\"-28\" cy=\"8\" rx=\"18\" ry=\"10\" fill=\"#ffffff\" opacity=\"0.25\" transform=\"rotate(-28)\"/></g>";
+    }else if(subject === "mountain"){
+      art = "<circle cx=\"150\" cy=\"140\" r=\"58\" fill=\"" + primary + "\"/><circle cx=\"150\" cy=\"140\" r=\"95\" fill=\"url(#glow)\"/><polygon points=\"60,470 300,190 540,470\" fill=\"" + secondary + "\"/><polygon points=\"340,470 560,240 780,470\" fill=\"#111c33\"/><polygon points=\"262,238 300,190 340,236 318,252 300,238 282,254\" fill=\"#ffffff\" opacity=\"0.92\"/>";
+    }else if(subject === "ocean"){
+      var waves = "";
+      [[150, "#ffffff", 5, 0.5], [210, primary, 8, 0.75], [285, secondary, 10, 0.9]].forEach(function(wv){
+        var pts2 = "";
+        for(var wi = 0; wi <= 20; wi++){
+          var wx = wi * 40, wy = wv[0] + Math.sin(wi * 1.1 + wv[3] * 6) * 16;
+          pts2 += wx + "," + wy.toFixed(1) + " ";
+        }
+        waves += "<polyline points=\"" + pts2 + "\" fill=\"none\" stroke=\"" + wv[1] + "\" stroke-width=\"" + wv[2] + "\" stroke-linecap=\"round\" opacity=\"" + wv[3] + "\"/>";
+      });
+      art = "<circle cx=\"650\" cy=\"150\" r=\"62\" fill=\"" + primary + "\"/><rect x=\"632\" y=\"330\" width=\"36\" height=\"230\" fill=\"" + primary + "\" opacity=\"0.25\"/>" + waves;
+    }else if(subject === "flower"){
+      var petals = "";
+      for(var fi = 0; fi < 8; fi++){
+        petals += "<ellipse cx=\"400\" cy=\"185\" rx=\"46\" ry=\"88\" fill=\"" + primary + "\" opacity=\"0.85\" transform=\"rotate(" + (fi * 45) + " 400 285)\"/>";
+      }
+      art = "<path d=\"M400,285 C395,380 405,450 400,530\" stroke=\"#4ade80\" stroke-width=\"11\" fill=\"none\" stroke-linecap=\"round\"/><ellipse cx=\"345\" cy=\"430\" rx=\"55\" ry=\"20\" fill=\"#4ade80\" transform=\"rotate(-28 345 430)\"/><ellipse cx=\"462\" cy=\"470\" rx=\"55\" ry=\"20\" fill=\"#22c55e\" transform=\"rotate(24 462 470)\"/>" + petals + "<circle cx=\"400\" cy=\"285\" r=\"42\" fill=\"#fbbf24\" stroke=\"#ffffff\" stroke-opacity=\"0.4\" stroke-width=\"4\"/>";
+    }else if(subject === "house"){
+      art = "<rect x=\"300\" y=\"310\" width=\"210\" height=\"165\" fill=\"#1f2937\" stroke=\"" + primary + "\" stroke-width=\"5\"/><polygon points=\"275,318 405,215 535,318\" fill=\"" + primary + "\"/><rect x=\"385\" y=\"395\" width=\"42\" height=\"80\" fill=\"#0b0d12\"/><rect x=\"318\" y=\"340\" width=\"42\" height=\"42\" fill=\"#fde68a\"/><rect x=\"450\" y=\"340\" width=\"42\" height=\"42\" fill=\"#fde68a\"/><circle cx=\"140\" cy=\"140\" r=\"52\" fill=\"#fbbf24\"/>";
+    }else if(subject === "cat"){
+      art = "<polygon points=\"312,238 348,150 392,222\" fill=\"" + primary + "\"/><polygon points=\"498,238 462,150 418,222\" fill=\"" + primary + "\"/><polygon points=\"328,218 350,176 372,214\" fill=\"#f9a8d4\"/><polygon points=\"482,218 460,176 438,214\" fill=\"#f9a8d4\"/><circle cx=\"405\" cy=\"310\" r=\"118\" fill=\"" + primary + "\"/><circle cx=\"362\" cy=\"300\" r=\"13\" fill=\"#0b0d12\"/><circle cx=\"448\" cy=\"300\" r=\"13\" fill=\"#0b0d12\"/><polygon points=\"405,338 390,358 420,358\" fill=\"#f9a8d4\"/><path d=\"M405,358 C405,372 388,374 378,366 M405,358 C405,372 422,374 432,366\" stroke=\"#0b0d12\" stroke-width=\"4\" fill=\"none\" stroke-linecap=\"round\"/><g stroke=\"#ffffff\" stroke-width=\"3\" opacity=\"0.8\" stroke-linecap=\"round\"><line x1=\"250\" y1=\"330\" x2=\"330\" y2=\"342\"/><line x1=\"250\" y1=\"362\" x2=\"330\" y2=\"356\"/><line x1=\"560\" y1=\"330\" x2=\"480\" y2=\"342\"/><line x1=\"560\" y1=\"362\" x2=\"480\" y2=\"356\"/></g>";
+    }
+    var doc = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>" + escapeXmlText(label) + " — Zovex Vision HTML</title>\n<style>body{margin:0;background:#0b0d12;font-family:system-ui,sans-serif}svg{display:block;width:100%;height:auto}</style>\n</head>\n<body>\n" +
+      "<svg width=\"800\" height=\"600\" viewBox=\"0 0 800 600\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"" + escapeXmlText(label) + "\">\n" +
+      "<defs><linearGradient id=\"sky\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#0b1026\"/><stop offset=\"58%\" stop-color=\"" + secondary + "\"/><stop offset=\"100%\" stop-color=\"" + primary + "\"/></linearGradient>" +
+      "<radialGradient id=\"glow\"><stop offset=\"0%\" stop-color=\"" + primary + "\" stop-opacity=\"0.55\"/><stop offset=\"100%\" stop-color=\"" + primary + "\" stop-opacity=\"0\"/></radialGradient></defs>\n" +
+      "<rect width=\"800\" height=\"600\" fill=\"url(#sky)\"/>\n" + stars +
+      "<path d=\"M0,478 Q210,428 420,468 T800,452 V600 H0 Z\" fill=\"#0d1526\" opacity=\"0.92\"/>\n" +
+      "<path d=\"M0,522 Q260,486 520,516 T800,505 V600 H0 Z\" fill=\"#070b16\"/>\n" +
+      art + "\n" +
+      "<text x=\"400\" y=\"548\" text-anchor=\"middle\" font-family=\"Arial,sans-serif\" font-size=\"34\" font-weight=\"700\" fill=\"#ffffff\" opacity=\"0.94\">" + escapeXmlText(label) + "</text>\n" +
+      "<text x=\"400\" y=\"576\" text-anchor=\"middle\" font-family=\"Arial,sans-serif\" font-size=\"15\" fill=\"#ffffff\" opacity=\"0.62\">made by Zovex with HTML</text>\n" +
+      "</svg>\n</body>\n</html>";
+    return doc;
+  }
+  function buildLocalAiHtmlImageFence(requestText){
+    return "```html\n" + buildLocalAiHtmlDocument(requestText) + "\n```";
+  }
   function generateLocalReply(userText, imageInfo){
     var t = String(userText||"").toLowerCase().trim();
     var name = knownName();
@@ -5548,6 +5665,9 @@
         var val = Function('"use strict";return (' + mathText + ')')();
         if(typeof val === "number" && isFinite(val)) return "**Result:** " + mathText + " = " + val + "\n\nCalculated locally, instantly.";
       }catch(e){}
+    }
+    if(isImageMakingRequest(t) && !(imageInfo && imageInfo.count)){
+      return "Here you go \u2014 made for you with HTML, right here on this phone:\n\n" + buildLocalAiHtmlImageFence(userText);
     }
     if(/interactive ui|\bzui\b|generative ui|show me a demo|show me an example/.test(t)){
       return "Watch closely \u2014 this answer is a working tool, not just text. Drag, tap, flip:\n\n```zui\nTitle(\"Budget Split\")\nText(\"Drag the slider and watch the chart rebalance itself:\")\nSlider($total, 10, 500, 200, \"Total: $total\")\nChart(\"bar\", labels=[\"Fun\", \"Food\", \"Gear\"], values=[$total/2, $total/3, $total/6])\nText(\"**$total** credits, split live.\")\nButton(\"Plan my weekend\", \"Plan a weekend around a $total budget\")\nCelebration()\n```";
@@ -5861,6 +5981,15 @@
     updateSendBtn();
     showThinking();
 
+    var imageRequestText = "";
+    (function(){
+      var users = [];
+      for(var i = chat.messages.length - 1; i >= 0 && users.length < 2; i--){
+        if(chat.messages[i].role === "user") users.push(typeof chat.messages[i].content === "string" ? chat.messages[i].content : plainTextOf(chat.messages[i]));
+      }
+      if(users.length && isImageMakingRequest(users[0])) imageRequestText = users[0];
+      else if(users.length > 1 && isImageMakingRequest(users[1]) && isImageRefinement(users[0])) imageRequestText = users[1] + " " + users[0];
+    })();
     await preloadVisionHtmlTexts(chat);
     var history = chat.messages.slice(-24).map(function(m){
       var out = { role: m.role, content: typeof m.content === "string" ? m.content : plainTextOf(m) };
@@ -5878,6 +6007,9 @@
     var full = "";
     try{
       full = await fetchAI(messages, abortController ? abortController.signal : undefined);
+      if(!stopRequested && imageRequestText && !hasAiHtmlFence(full)){
+        full = String(full || "").trim() + "\n\nHere is the image, made with HTML:\n\n" + buildLocalAiHtmlImageFence(imageRequestText);
+      }
     }catch(err){
       if(stopRequested){
         removeThinking();
@@ -5894,7 +6026,11 @@
           break;
         }
       }
-      full = generateLocalReply(lastUser, { count: lastUserImages.length, first: lastUserImages[0] || null });
+      if(imageRequestText && !lastUserImages.length){
+        full = "Your online engine is unreachable right now, so I made this locally with HTML:\n\n" + buildLocalAiHtmlImageFence(imageRequestText);
+      }else{
+        full = generateLocalReply(lastUser, { count: lastUserImages.length, first: lastUserImages[0] || null });
+      }
     }
 
     removeThinking();
