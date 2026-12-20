@@ -97,26 +97,53 @@ jobs:
               ;;
           esac
           echo "Release keystore: $size bytes, magic=$magic, type=$store_type"
+          echo "::warning::Keystore diagnostic: $size bytes, magic=$magic, detected type=$store_type"
           echo "VEXIA_STORE_TYPE=$store_type" >> "$GITHUB_ENV"
 
-          # Verify store password + alias now, with keytool's clear wording.
-          if ! keytool -list -keystore android/app/release.keystore -storetype "$store_type" -storepass "$VEXIA_KEYSTORE_PASS" -alias "$VEXIA_KEY_ALIAS" >/dev/null 2>/tmp/vexia-keytool.err; then
-            echo "::error::Keystore verification failed (wrong store password or alias?)."
-            cat /tmp/vexia-keytool.err
+          # Open the store with the secret password. keytool's own wording is
+          # surfaced as an annotation so the failure is readable without logs.
+          if ! keytool -list -keystore android/app/release.keystore -storetype "$store_type" -storepass "$VEXIA_KEYSTORE_PASS" >/tmp/vexia-ks-list.txt 2>/tmp/vexia-keytool.err; then
+            echo "::error::Cannot open keystore ($store_type) with VEXIA_KEYSTORE_PASS: $(tr '\n' ' ' < /tmp/vexia-keytool.err | head -c 300)"
+            echo "::error::Fix: VEXIA_KEYSTORE_PASS must be the exact password of the keystore encoded in VEXIA_KEYSTORE_BASE64 (or re-encode a keystore whose password you know)."
             exit 1
           fi
-          echo "Keystore verified: type=$store_type, alias found."
+
+          # If the alias secret does not match the store, self-heal: when the
+          # keystore holds exactly one PrivateKeyEntry, use its real alias.
+          found_aliases=$(awk -F, '/PrivateKeyEntry/{print $1}' /tmp/vexia-ks-list.txt)
+          echo "::warning::PrivateKeyEntry alias(es) in keystore: $(printf '%s' "$found_aliases" | tr '\n' ' ')"
+          if [ -n "$found_aliases" ]; then
+            if ! printf '%s\n' "$found_aliases" | grep -qxF "$VEXIA_KEY_ALIAS"; then
+              alias_count=$(printf '%s\n' "$found_aliases" | grep -c .)
+              if [ "$alias_count" -eq 1 ]; then
+                echo "::warning::VEXIA_KEY_ALIAS is not in this keystore; using its only PrivateKeyEntry alias '$found_aliases' instead."
+                echo "VEXIA_EFFECTIVE_ALIAS=$found_aliases" >> "$GITHUB_ENV"
+                VEXIA_KEY_ALIAS="$found_aliases"
+              else
+                echo "::error::VEXIA_KEY_ALIAS '$VEXIA_KEY_ALIAS' is not a PrivateKeyEntry in this keystore. Set it to one of: $(printf '%s' "$found_aliases" | tr '\n' ' ')"
+                exit 1
+              fi
+            fi
+          elif ! keytool -list -keystore android/app/release.keystore -storetype "$store_type" -storepass "$VEXIA_KEYSTORE_PASS" -alias "$VEXIA_KEY_ALIAS" >/dev/null 2>/tmp/vexia-keytool.err; then
+            echo "::error::Alias '$VEXIA_KEY_ALIAS' not found in keystore: $(tr '\n' ' ' < /tmp/vexia-keytool.err | head -c 300)"
+            exit 1
+          fi
+          echo "Keystore verified: type=$store_type, alias=$VEXIA_KEY_ALIAS"
 
       - name: Build Signed Release APK
+        env:
+          VEXIA_KEYSTORE_PASS: ${{ secrets.VEXIA_KEYSTORE_PASS }}
+          VEXIA_KEY_ALIAS: ${{ secrets.VEXIA_KEY_ALIAS }}
+          VEXIA_KEY_PASS: ${{ secrets.VEXIA_KEY_PASS }}
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease \
             -Pandroid.injected.signing.store.file=$PWD/app/release.keystore \
             -Pandroid.injected.signing.store.type=${VEXIA_STORE_TYPE} \
-            -Pandroid.injected.signing.store.password=${{ secrets.VEXIA_KEYSTORE_PASS }} \
-            -Pandroid.injected.signing.key.alias=${{ secrets.VEXIA_KEY_ALIAS }} \
-            -Pandroid.injected.signing.key.password=${{ secrets.VEXIA_KEY_PASS }}
+            -Pandroid.injected.signing.store.password="$VEXIA_KEYSTORE_PASS" \
+            -Pandroid.injected.signing.key.alias="${VEXIA_EFFECTIVE_ALIAS:-$VEXIA_KEY_ALIAS}" \
+            -Pandroid.injected.signing.key.password="$VEXIA_KEY_PASS"
 
       - name: Rename Signed APK
         run: |
