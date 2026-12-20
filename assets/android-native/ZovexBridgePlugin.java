@@ -20,7 +20,14 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +53,9 @@ import org.json.JSONArray;
  *   stopListening()
  * Events: ttsStart, ttsDone, ttsError, partialTranscript, finalTranscript,
  *         listeningError, listeningEnd
+ * Vision HTML vault (filesDir/zovex_vision/, traversal-checked):
+ *   saveVisionHtml({name,html}), readVisionHtml({name}),
+ *   listVisionHtml(), deleteVisionHtml({name})
  */
 @CapacitorPlugin(
     name = "ZovexBridge",
@@ -505,6 +515,148 @@ public class ZovexBridgePlugin extends Plugin implements TextToSpeech.OnInitList
                 call.resolve(result);
             }
         });
+    }
+
+
+    /* ---------------- Vision HTML vault (zovex_vision/) ---------------- */
+
+    private File visionDir() {
+        File dir = new File(getContext().getFilesDir(), "zovex_vision");
+        if (!dir.exists()) dir.mkdirs();
+        return dir;
+    }
+
+    private File visionHtmlFile(String name) throws Exception {
+        if (name == null || name.trim().isEmpty()) {
+            throw new IllegalArgumentException("Missing file name");
+        }
+        String clean = name.trim();
+        if (clean.contains("/") || clean.contains("\\") || clean.contains("..")) {
+            throw new IllegalArgumentException("Invalid file name");
+        }
+        if (!clean.matches("[A-Za-z0-9._-]+") || !clean.toLowerCase().endsWith(".html")) {
+            throw new IllegalArgumentException("File name must be a plain .html name");
+        }
+        File dir = visionDir();
+        File file = new File(dir, clean);
+        String dirPath = dir.getCanonicalPath();
+        String filePath = file.getCanonicalPath();
+        if (!filePath.startsWith(dirPath + File.separator)) {
+            throw new IllegalArgumentException("File escapes the vision vault");
+        }
+        return file;
+    }
+
+    @PluginMethod
+    public void saveVisionHtml(PluginCall call) {
+        try {
+            String name = call.getString("name");
+            String html = call.getString("html");
+            if (html == null) {
+                call.reject("Missing html");
+                return;
+            }
+            File file = visionHtmlFile(name);
+            byte[] bytes = html.getBytes(StandardCharsets.UTF_8);
+            FileOutputStream fos = new FileOutputStream(file);
+            try {
+                fos.write(bytes);
+                fos.flush();
+            } finally {
+                fos.close();
+            }
+            JSObject result = new JSObject();
+            result.put("ok", true);
+            result.put("file", file.getName());
+            result.put("bytes", bytes.length);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("saveVisionHtml failed: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void readVisionHtml(PluginCall call) {
+        try {
+            File file = visionHtmlFile(call.getString("name"));
+            if (!file.exists()) {
+                call.reject("Vision HTML not found: " + file.getName());
+                return;
+            }
+            FileInputStream fis = new FileInputStream(file);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int read;
+            try {
+                while ((read = fis.read(buffer)) != -1) {
+                    baos.write(buffer, 0, read);
+                }
+            } finally {
+                fis.close();
+            }
+            byte[] bytes = baos.toByteArray();
+            JSObject result = new JSObject();
+            result.put("ok", true);
+            result.put("name", file.getName());
+            result.put("html", new String(bytes, StandardCharsets.UTF_8));
+            result.put("bytes", bytes.length);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("readVisionHtml failed: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void listVisionHtml(PluginCall call) {
+        try {
+            File dir = visionDir();
+            File[] files = dir.listFiles();
+            JSONArray entries = new JSONArray();
+            if (files != null) {
+                File[] htmlFiles = new File[files.length];
+                int count = 0;
+                for (File f : files) {
+                    if (f.isFile() && f.getName().toLowerCase().endsWith(".html")) {
+                        htmlFiles[count++] = f;
+                    }
+                }
+                Arrays.sort(htmlFiles, 0, count, new Comparator<File>() {
+                    @Override
+                    public int compare(File a, File b) {
+                        return Long.compare(b.lastModified(), a.lastModified());
+                    }
+                });
+                for (int i = 0; i < count; i++) {
+                    File f = htmlFiles[i];
+                    JSObject item = new JSObject();
+                    item.put("file", f.getName());
+                    item.put("bytes", (int) Math.min(Integer.MAX_VALUE, f.length()));
+                    item.put("modified", f.lastModified());
+                    entries.put(item);
+                }
+            }
+            JSObject result = new JSObject();
+            result.put("ok", true);
+            result.put("entries", entries);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("listVisionHtml failed: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void deleteVisionHtml(PluginCall call) {
+        try {
+            File file = visionHtmlFile(call.getString("name"));
+            boolean deleted = file.exists() && file.delete();
+            JSObject result = new JSObject();
+            result.put("ok", true);
+            result.put("file", file.getName());
+            result.put("deleted", deleted);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("deleteVisionHtml failed: " + e.getMessage());
+        }
     }
 
     @Override

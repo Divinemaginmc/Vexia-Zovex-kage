@@ -597,6 +597,11 @@
   .adv-menu-title{font-size:12px;color:var(--cyan);font-weight:700}
   .adv-menu button{display:block;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:11px 13px;margin-top:8px;font-size:13.5px;cursor:pointer}
   .adv-menu-hint{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5}
+  .vision-decode-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .vision-decode-row select{flex:1 1 150px;min-width:0}
+  .vision-chip-row{display:flex;gap:8px;flex-wrap:wrap;padding:2px 4px 8px}
+  .vision-html-chip{display:inline-flex;align-items:center;gap:7px}
+  .vision-palette-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:2px;border:1px solid rgba(255,255,255,.25);vertical-align:-1px}
   #sketchCanvas{display:block;width:100%;height:auto;aspect-ratio:900/520;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.03);touch-action:none;cursor:crosshair}
   .sketch-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
   .sketch-swatch{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.18);padding:0;cursor:pointer}
@@ -1154,7 +1159,23 @@
       <div class="attach-tray" id="attachTray" hidden>
         <div class="attach-list" id="attachList"></div>
         <div class="attach-meta" id="attachMeta"></div>
+        <div class="vision-decode-row" id="visionDecodeRow" hidden>
+          <select class="agent-input" id="visionDecodeMode" aria-label="Decode mode">
+            <option value="mosaic">Mosaic — CSS colour pixels</option>
+            <option value="ascii">ASCII art</option>
+            <option value="palette">Palette poster</option>
+          </select>
+          <button class="btn-secondary" id="visionDecodeBtn" type="button">Decode image to HTML</button>
+        </div>
+        <div id="visionDecodeOut" hidden>
+          <div class="attach-meta" id="visionDecodeMeta"></div>
+          <div class="agent-actions" style="margin-top:8px">
+            <button class="btn-primary" id="visionSaveBtn" type="button" style="min-height:38px;border-radius:999px;padding:0 16px">Save to Vault HTML</button>
+            <button class="btn-secondary" id="visionPreviewBtn" type="button">Preview decoded</button>
+          </div>
+        </div>
       </div>
+      <div class="vision-chip-row" id="visionHtmlChips" hidden></div>
       <input id="imageInput" type="file" accept="image/*" multiple hidden>
       <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
       <div class="input-pill">
@@ -1603,6 +1624,13 @@
             </div>
             <div class="agent-list" id="reminderList"></div>
             <div class="agent-status" id="reminderStatus" role="status"></div>
+          </div>
+
+          <div class="card">
+            <h3>Vision HTML vault <span class="tag">New</span></h3>
+            <p>Standalone HTML decoded from your images, on this phone only — in the APK under <strong>zovex_vision/</strong> app storage, in previews in browser storage. <strong>Use in chat</strong> attaches a compact manifest for the AI (palette, dimensions, dhash, edge density, and the decoded text only when the file is under 6 KB). Huge Base64 image strings are never written into chat history from here. <strong>Load in Canvas</strong> reopens the saved HTML in Your space any time.</p>
+            <div class="agent-list" id="visionVaultList"></div>
+            <div class="agent-status" id="visionVaultStatus" role="status">No saved Vision HTML yet — attach an image, decode it, then Save to Vault HTML.</div>
           </div>
 
           <div class="card">
@@ -2798,6 +2826,7 @@
     renderReminders();
     renderSoulInput();
     renderEvolution();
+    renderVisionVaultList();
     geminiKeyInput.value = apiKeys.gemini || "";
     groqKeyInput.value = apiKeys.groq || "";
     updateEngineStatus();
@@ -3910,6 +3939,408 @@
         htmlSpaceSetStatus("Download is not supported in this preview.");
       }
     });
+  })();
+
+  /* ================= Vision HTML: decode images to standalone HTML ================= */
+  var VISION_INDEX_KEY = "vexia_zovex_vision_index";
+  var VISION_FILES_KEY = "vexia_zovex_vision_files";
+  var visionIndex = loadJSON(VISION_INDEX_KEY, []);
+  if(!Array.isArray(visionIndex)) visionIndex = [];
+  visionIndex = visionIndex.filter(function(e){ return e && typeof e.file === "string" && /\.html$/i.test(e.file); });
+  var selectedVisionHtml = [];
+  var visionHtmlTextCache = {};
+  var lastDecodedVision = null;
+  function saveVisionIndex(){ saveJSON(VISION_INDEX_KEY, visionIndex.slice(0, 30)); }
+  function visionBridge(){
+    var b = zovexBridge();
+    return (b && typeof b.saveVisionHtml === "function") ? b : null;
+  }
+  async function storeVisionHtmlFile(name, html){
+    var bridge = visionBridge();
+    if(bridge){
+      await bridge.saveVisionHtml({ name: name, html: html });
+      visionHtmlTextCache[name] = html;
+      return "device";
+    }
+    var files = loadJSON(VISION_FILES_KEY, null) || {};
+    files[name] = html;
+    saveJSON(VISION_FILES_KEY, files);
+    visionHtmlTextCache[name] = html;
+    return "browser";
+  }
+  async function loadVisionHtmlText(name){
+    if(typeof visionHtmlTextCache[name] === "string") return visionHtmlTextCache[name];
+    var bridge = visionBridge();
+    if(bridge && typeof bridge.readVisionHtml === "function"){
+      var res = await bridge.readVisionHtml({ name: name });
+      var txt = (res && typeof res.html === "string") ? res.html : "";
+      visionHtmlTextCache[name] = txt;
+      return txt;
+    }
+    var files = loadJSON(VISION_FILES_KEY, null) || {};
+    var out = typeof files[name] === "string" ? files[name] : null;
+    if(out !== null) visionHtmlTextCache[name] = out;
+    return out;
+  }
+  async function removeVisionHtmlFile(name){
+    try{
+      var bridge = visionBridge();
+      if(bridge && typeof bridge.deleteVisionHtml === "function") await bridge.deleteVisionHtml({ name: name });
+    }catch(e){}
+    try{
+      var files = loadJSON(VISION_FILES_KEY, null) || {};
+      if(files[name]){ delete files[name]; saveJSON(VISION_FILES_KEY, files); }
+    }catch(e){}
+    delete visionHtmlTextCache[name];
+  }
+  async function refreshVisionIndexFromBridge(){
+    var bridge = visionBridge();
+    if(!bridge || typeof bridge.listVisionHtml !== "function") return;
+    try{
+      var res = await bridge.listVisionHtml();
+      var entries = (res && res.entries) || [];
+      var known = {};
+      visionIndex.forEach(function(e){ known[e.file] = true; });
+      entries.forEach(function(en){
+        if(en && en.file && !known[en.file]){
+          visionIndex.unshift({ file: en.file, mode: "html", bytes: en.bytes || 0, dims: null, palette: [], dhash: "", edgeDensity: 0, previewText: "On device (zovex_vision/)", ts: en.modified || Date.now() });
+        }
+      });
+      saveVisionIndex();
+      renderVisionVaultList();
+    }catch(e){}
+  }
+  function visionHex(r, g, b){
+    return "#" + [r, g, b].map(function(v){
+      var h = Math.max(0, Math.min(255, Math.round(v))).toString(16);
+      return h.length < 2 ? "0" + h : h;
+    }).join("");
+  }
+  function buildDecodedImageHtml(img, mode){
+    var natW = img.naturalWidth || img.width || 0;
+    var natH = img.naturalHeight || img.height || 0;
+    if(!natW || !natH) throw new Error("Bad image dimensions");
+    var cols = mode === "ascii" ? 84 : 44;
+    var rows = Math.max(1, Math.min(64, Math.round(cols * (natH / natW) * (mode === "ascii" ? 0.55 : 1))));
+    var cv = document.createElement("canvas");
+    cv.width = cols; cv.height = rows;
+    var cx = cv.getContext("2d");
+    if(!cx) throw new Error("Canvas unavailable for decoding");
+    cx.drawImage(img, 0, 0, cols, rows);
+    var data = cx.getImageData(0, 0, cols, rows).data;
+    var lum = [], cellHex = [], buckets = {}, bucketList = [];
+    for(var i = 0; i < cols * rows; i++){
+      var r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2], a = data[i * 4 + 3];
+      if(a < 128){ lum.push(0); cellHex.push("#111318"); continue; }
+      lum.push(0.2126 * r + 0.7152 * g + 0.0722 * b);
+      cellHex.push(visionHex(r, g, b));
+      var key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      var rec = buckets[key];
+      if(!rec){ rec = { r: 0, g: 0, b: 0, n: 0 }; buckets[key] = rec; bucketList.push(rec); }
+      rec.r += r; rec.g += g; rec.b += b; rec.n++;
+    }
+    var paletteRgb = bucketList.slice().sort(function(x, y){ return y.n - x.n; }).slice(0, 6).map(function(rec){
+      return { r: rec.r / rec.n, g: rec.g / rec.n, b: rec.b / rec.n };
+    });
+    var paletteHex = paletteRgb.map(function(c){ return visionHex(c.r, c.g, c.b); });
+    var edgeHits = 0, edgeTotal = 0;
+    for(var y = 0; y < rows; y++){
+      for(var x = 0; x < cols - 1; x++){
+        edgeTotal++;
+        if(Math.abs(lum[y * cols + x] - lum[y * cols + x + 1]) > 28) edgeHits++;
+      }
+    }
+    var edgeDensity = edgeTotal ? edgeHits / edgeTotal : 0;
+    /* dHash: 9x8 grayscale, horizontal neighbour bits -> 64-bit hex */
+    var hv = document.createElement("canvas");
+    hv.width = 9; hv.height = 8;
+    var hx = hv.getContext("2d");
+    var dhash = "";
+    if(hx){
+      hx.drawImage(img, 0, 0, 9, 8);
+      var hd = hx.getImageData(0, 0, 9, 8).data;
+      var bits = "";
+      for(var hy = 0; hy < 8; hy++){
+        for(var hx2 = 0; hx2 < 8; hx2++){
+          var l1 = 0.2126 * hd[(hy * 9 + hx2) * 4] + 0.7152 * hd[(hy * 9 + hx2) * 4 + 1] + 0.0722 * hd[(hy * 9 + hx2) * 4 + 2];
+          var l2 = 0.2126 * hd[(hy * 9 + hx2 + 1) * 4] + 0.7152 * hd[(hy * 9 + hx2 + 1) * 4 + 1] + 0.0722 * hd[(hy * 9 + hx2 + 1) * 4 + 2];
+          bits += l1 > l2 ? "1" : "0";
+        }
+      }
+      for(var bi = 0; bi < bits.length; bi += 4) dhash += parseInt(bits.slice(bi, bi + 4), 2).toString(16);
+    }
+    var body = "", previewText = "";
+    var cssCommon = "body{margin:0;background:#0b0d12;color:#e5e7eb;font-family:system-ui,sans-serif;padding:16px}";
+    if(mode === "ascii"){
+      var ramp = " .:-=+*#%@";
+      var lines = [];
+      for(var ry = 0; ry < rows; ry++){
+        var line = "";
+        for(var rx = 0; rx < cols; rx++){
+          var idx = Math.min(ramp.length - 1, Math.floor(lum[ry * cols + rx] / 256 * ramp.length));
+          line += ramp[idx];
+        }
+        lines.push(line);
+        if(!previewText && line.trim()) previewText = line.trim().slice(0, 60);
+      }
+      body = "<pre>" + lines.join("\n") + "</pre>";
+      cssCommon += "pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;line-height:1.05;letter-spacing:1px;white-space:pre;margin:0}";
+    }else{
+      var cells = "";
+      for(var ci = 0; ci < cellHex.length; ci++){
+        var hex = cellHex[ci];
+        if(mode === "palette" && paletteRgb.length){
+          var pr = parseInt(cellHex[ci].slice(1, 3), 16), pg = parseInt(cellHex[ci].slice(3, 5), 16), pb = parseInt(cellHex[ci].slice(5, 7), 16);
+          var best = paletteHex[0], bestD = Infinity;
+          paletteRgb.forEach(function(pc, pi){
+            var dd = (pr - pc.r) * (pr - pc.r) + (pg - pc.g) * (pg - pc.g) + (pb - pc.b) * (pb - pc.b);
+            if(dd < bestD){ bestD = dd; best = paletteHex[pi]; }
+          });
+          hex = best;
+        }
+        cells += "<i style=\"background:" + hex + "\"></i>";
+      }
+      body = "<div class=\"m\" style=\"grid-template-columns:repeat(" + cols + ",1fr)\">" + cells + "</div>";
+      cssCommon += ".m{display:grid}.m i{aspect-ratio:1/1;display:block}";
+      previewText = paletteHex.join(" ");
+    }
+    var meta = "<!-- Zovex Vision HTML · mode:" + mode + " · source:" + natW + "x" + natH + " · palette:" + paletteHex.join(",") + " · dhash:" + dhash + " · edgeDensity:" + edgeDensity.toFixed(3) + " -->";
+    var html = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Zovex Vision HTML — " + mode + "</title>\n<style>" + cssCommon + "</style>\n</head>\n<body>\n" + meta + "\n" + body + "\n</body>\n</html>";
+    var bytes = html.length;
+    try{ bytes = new Blob([html]).size; }catch(e){}
+    return {
+      html: html, mode: mode, bytes: bytes,
+      dims: { w: natW, h: natH },
+      palette: paletteHex, dhash: dhash, edgeDensity: edgeDensity,
+      previewText: previewText || paletteHex.join(" ")
+    };
+  }
+  function decodeImageToHtml(srcDataUrl, mode){
+    return new Promise(function(resolve, reject){
+      var img = new Image();
+      img.onload = function(){
+        try{ resolve(buildDecodedImageHtml(img, mode)); }catch(e){ reject(e); }
+      };
+      img.onerror = function(){ reject(new Error("Could not decode that image")); };
+      img.src = srcDataUrl;
+    });
+  }
+  function visionHtmlFileName(mode){
+    var d = new Date();
+    function pad(n){ return n < 10 ? "0" + n : "" + n; }
+    var ts = d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+    return "zovex-vision-" + ts + "-" + mode + "-" + Math.random().toString(36).slice(2, 6) + ".html";
+  }
+  function stripHtmlToText(html){
+    return String(html || "")
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ").trim();
+  }
+  async function preloadVisionHtmlTexts(chat){
+    var refs = [];
+    ((chat && chat.messages) || []).forEach(function(m){
+      if(m && m.visionRefs) m.visionRefs.forEach(function(n){ if(refs.indexOf(n) < 0) refs.push(n); });
+    });
+    for(var i = 0; i < refs.length; i++){
+      if(typeof visionHtmlTextCache[refs[i]] !== "string"){
+        try{ visionHtmlTextCache[refs[i]] = (await loadVisionHtmlText(refs[i])) || ""; }
+        catch(e){ visionHtmlTextCache[refs[i]] = ""; }
+      }
+    }
+  }
+  function buildVisionManifest(refs){
+    var lines = ["VISION HTML MANIFEST — decoded locally on this phone from the user's image. No image Base64 is included; answer from this decoded structure, palette and excerpt."];
+    (refs || []).forEach(function(name){
+      var e = null;
+      for(var i = 0; i < visionIndex.length; i++){ if(visionIndex[i].file === name){ e = visionIndex[i]; break; } }
+      lines.push("---");
+      if(!e){
+        lines.push("file: " + name + " (not found in the Vision HTML vault index)");
+        return;
+      }
+      lines.push("file: " + e.file);
+      lines.push("mode: " + e.mode);
+      lines.push("dimensions: " + (e.dims ? e.dims.w + "x" + e.dims.h : "unknown"));
+      lines.push("bytes: " + e.bytes);
+      lines.push("palette: " + ((e.palette || []).join(", ") || "n/a"));
+      lines.push("dhash: " + (e.dhash || "n/a"));
+      lines.push("edgeDensity: " + Number(e.edgeDensity || 0).toFixed(3));
+      lines.push("preview: " + (e.previewText || ""));
+      if(typeof e.bytes === "number" && e.bytes <= 6000){
+        var ex = stripHtmlToText(visionHtmlTextCache[e.file] || "").slice(0, 5500);
+        lines.push(ex ? "decoded excerpt (file under 6 KB):\n" + ex : "decoded excerpt: (empty)");
+      }else{
+        lines.push("decoded excerpt omitted (file over 6 KB) — palette, dhash and preview above still describe it.");
+      }
+    });
+    return lines.join("\n");
+  }
+  function renderVisionHtmlChips(){
+    var row = $("visionHtmlChips");
+    if(!row) return;
+    row.innerHTML = "";
+    row.hidden = !selectedVisionHtml.length;
+    selectedVisionHtml.forEach(function(name){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "hint-chip vision-html-chip";
+      b.textContent = "Vision HTML: " + name + " \u00D7";
+      b.setAttribute("aria-label", "Remove Vision HTML from chat: " + name);
+      b.addEventListener("click", function(){
+        selectedVisionHtml = selectedVisionHtml.filter(function(x){ return x !== name; });
+        renderVisionHtmlChips();
+        renderVisionVaultList();
+        updateSendBtn();
+      });
+      row.appendChild(b);
+    });
+  }
+  function visionVaultSetStatus(msg){
+    var el = $("visionVaultStatus");
+    if(el) el.textContent = msg;
+  }
+  function renderVisionVaultList(){
+    var list = $("visionVaultList");
+    if(!list) return;
+    list.innerHTML = "";
+    if(!visionIndex.length){
+      var empty = document.createElement("div");
+      empty.className = "agent-empty";
+      empty.textContent = "No saved Vision HTML yet. Attach an image in chat, decode it, then Save to Vault HTML.";
+      list.appendChild(empty);
+      return;
+    }
+    visionIndex.forEach(function(entry){
+      var item = document.createElement("div");
+      item.className = "agent-item";
+      var main = document.createElement("div");
+      main.className = "agent-item-main";
+      var title = document.createElement("div");
+      title.className = "agent-item-title";
+      title.textContent = entry.file;
+      main.appendChild(title);
+      (entry.palette || []).forEach(function(hex){
+        if(!/^#[0-9a-f]{6}$/i.test(hex)) return;
+        var dot = document.createElement("span");
+        dot.className = "vision-palette-dot";
+        dot.style.background = hex;
+        main.appendChild(dot);
+      });
+      var meta = document.createElement("div");
+      meta.className = "agent-item-meta";
+      meta.textContent = entry.mode + " \u00B7 " + (entry.dims ? entry.dims.w + "x" + entry.dims.h : "?") + " \u00B7 " + Math.max(1, Math.round((entry.bytes || 0) / 1024)) + " KB" +
+        (entry.dhash ? " \u00B7 dhash " + entry.dhash.slice(0, 8) + "\u2026" : "") +
+        (entry.previewText ? " \u00B7 " + String(entry.previewText).slice(0, 42) : "");
+      main.appendChild(meta);
+      item.appendChild(main);
+      var used = selectedVisionHtml.indexOf(entry.file) >= 0;
+      var useBtn = document.createElement("button");
+      useBtn.type = "button";
+      useBtn.className = "btn-secondary agent-runbtn";
+      useBtn.textContent = used ? "In chat \u2713" : "Use in chat";
+      useBtn.addEventListener("click", function(){
+        if(selectedVisionHtml.indexOf(entry.file) >= 0){
+          selectedVisionHtml = selectedVisionHtml.filter(function(x){ return x !== entry.file; });
+        }else{
+          selectedVisionHtml.push(entry.file);
+        }
+        renderVisionHtmlChips();
+        renderVisionVaultList();
+        updateSendBtn();
+        visionVaultSetStatus(used ? "Removed from chat: " + entry.file : "Attached to next message: " + entry.file + " (manifest only, no Base64).");
+      });
+      item.appendChild(useBtn);
+      var loadBtn = document.createElement("button");
+      loadBtn.type = "button";
+      loadBtn.className = "btn-secondary agent-runbtn";
+      loadBtn.textContent = "Load in Canvas";
+      loadBtn.addEventListener("click", async function(){
+        var txt = null;
+        try{ txt = await loadVisionHtmlText(entry.file); }catch(e){ txt = null; }
+        if(!txt){ visionVaultSetStatus("Could not load " + entry.file + " — it may have been removed from storage."); return; }
+        htmlSpaceFiles.html = txt;
+        htmlSpaceActive = "html";
+        var ed = $("htmlSpaceEditor");
+        if(ed) ed.value = txt;
+        syncHtmlSpaceFileTabs();
+        saveHtmlSpaceNow();
+        closeSettings();
+        openMySpace("html");
+        runHtmlSpacePreview(true);
+        htmlSpaceSetStatus("Loaded from Vision HTML vault: " + entry.file);
+      });
+      item.appendChild(loadBtn);
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "memory-del";
+      delBtn.setAttribute("aria-label", "Delete Vision HTML: " + entry.file);
+      delBtn.innerHTML = "&times;";
+      delBtn.addEventListener("click", async function(){
+        await removeVisionHtmlFile(entry.file);
+        visionIndex = visionIndex.filter(function(x){ return x.file !== entry.file; });
+        selectedVisionHtml = selectedVisionHtml.filter(function(x){ return x !== entry.file; });
+        saveVisionIndex();
+        renderVisionHtmlChips();
+        renderVisionVaultList();
+        visionVaultSetStatus("Deleted " + entry.file + ".");
+      });
+      item.appendChild(delBtn);
+      list.appendChild(item);
+    });
+  }
+  (function initVisionHtml(){
+    var decodeBtn = $("visionDecodeBtn"), modeSel = $("visionDecodeMode");
+    var saveBtn = $("visionSaveBtn"), previewBtn = $("visionPreviewBtn");
+    var metaEl = $("visionDecodeMeta"), outEl = $("visionDecodeOut");
+    function setDecodeStatus(msg){ if(metaEl) metaEl.textContent = msg; }
+    if(decodeBtn) decodeBtn.addEventListener("click", async function(){
+      if(!pendingImages.length){ showToast("Attach an image first"); return; }
+      var mode = modeSel ? modeSel.value : "mosaic";
+      setDecodeStatus("Decoding on-device\u2026");
+      try{
+        lastDecodedVision = await decodeImageToHtml(pendingImages[0].src, mode);
+        if(outEl) outEl.hidden = false;
+        setDecodeStatus("Decoded (" + mode + ") \u00B7 " + lastDecodedVision.dims.w + "x" + lastDecodedVision.dims.h +
+          " \u00B7 " + Math.max(1, Math.round(lastDecodedVision.bytes / 1024)) + " KB \u00B7 palette " + lastDecodedVision.palette.join(" ") +
+          " \u00B7 edge " + lastDecodedVision.edgeDensity.toFixed(2) + ". Save it to the Vision HTML vault, or preview it first.");
+      }catch(e){
+        setDecodeStatus("Decode failed: " + (e && e.message ? e.message : e));
+      }
+    });
+    if(previewBtn) previewBtn.addEventListener("click", function(){
+      if(!lastDecodedVision){ showToast("Decode an image first"); return; }
+      var frame = $("htmlSpacePreview");
+      if(frame) frame.srcdoc = lastDecodedVision.html;
+      htmlSpaceRan = true;
+      openMySpace("html");
+      setSpaceView("output");
+      htmlSpaceSetStatus("Previewing decoded HTML \u2014 not saved into your files yet. Use Save to Vault HTML in chat to keep it.");
+    });
+    if(saveBtn) saveBtn.addEventListener("click", async function(){
+      if(!lastDecodedVision){ showToast("Decode an image first"); return; }
+      var name = visionHtmlFileName(lastDecodedVision.mode);
+      try{
+        var where = await storeVisionHtmlFile(name, lastDecodedVision.html);
+        visionIndex.unshift({
+          file: name, mode: lastDecodedVision.mode, bytes: lastDecodedVision.bytes,
+          dims: lastDecodedVision.dims, palette: lastDecodedVision.palette,
+          dhash: lastDecodedVision.dhash, edgeDensity: lastDecodedVision.edgeDensity,
+          previewText: lastDecodedVision.previewText, ts: Date.now(), via: where
+        });
+        if(visionIndex.length > 30) visionIndex.length = 30;
+        saveVisionIndex();
+        renderVisionVaultList();
+        setDecodeStatus("Saved to Vault HTML: " + name + " (" + (where === "device" ? "on-device zovex_vision/" : "browser storage in this preview") + "). Open Settings \u2192 Vision HTML vault to use it in chat.");
+        showToast("Saved to Vision HTML vault");
+      }catch(e){
+        setDecodeStatus("Save failed: " + (e && e.message ? e.message : "storage unavailable"));
+      }
+    });
+    renderVisionHtmlChips();
+    renderVisionVaultList();
+    refreshVisionIndexFromBridge();
   })();
 
   /* ================= API key inputs ================= */
@@ -5146,7 +5577,7 @@
       sendBtn.setAttribute("aria-label","Stop generating");
     }else{
       sendBtn.classList.remove("stop-mode");
-      var hasText = composer.value.trim().length > 0 || pendingImages.length > 0;
+      var hasText = composer.value.trim().length > 0 || pendingImages.length > 0 || (typeof selectedVisionHtml !== "undefined" && selectedVisionHtml && selectedVisionHtml.length > 0);
       sendBtn.classList.toggle("ready", hasText);
       sendBtn.setAttribute("aria-label","Send message");
     }
@@ -5205,8 +5636,13 @@
     updateSendBtn();
     showThinking();
 
+    await preloadVisionHtmlTexts(chat);
     var history = chat.messages.slice(-24).map(function(m){
       var out = { role: m.role, content: typeof m.content === "string" ? m.content : plainTextOf(m) };
+      if(m.visionRefs && m.visionRefs.length){
+        var vManifest = buildVisionManifest(m.visionRefs);
+        if(vManifest) out.content = String(out.content || "") + "\n\n" + vManifest;
+      }
       var imgs = msgImages(m);
       if(imgs.length) out.images = imgs;
       return out;
@@ -5269,9 +5705,13 @@
     if(generating){ stopGeneration(); return; }
     var text = composer.value.trim();
     var images = pendingImages.slice();
-    if(!text && !images.length) return;
+    var visionRefs = (typeof selectedVisionHtml !== "undefined" && selectedVisionHtml) ? selectedVisionHtml.slice() : [];
+    if(!text && !images.length && !visionRefs.length) return;
 
-    var userMsg = { role: "user", content: text, ts: Date.now() };
+    var displayText = text;
+    if(visionRefs.length) displayText = (text ? text + "\n" : "") + visionRefs.map(function(n){ return "[Vision HTML: " + n + "]"; }).join(" ");
+    var userMsg = { role: "user", content: displayText, ts: Date.now() };
+    if(visionRefs.length) userMsg.visionRefs = visionRefs;
     if(images.length) userMsg.images = images;
     activeChat.messages.push(userMsg);
     if(!activeChat.title || activeChat.title === "New Chat"){
@@ -5285,6 +5725,8 @@
 
     pendingImages = [];
     renderPendingImages();
+    selectedVisionHtml = [];
+    renderVisionHtmlChips();
     composer.value = "";
     resizeComposer();
     updateSendBtn();
@@ -5301,6 +5743,8 @@
     if(!attachTray || !attachListEl) return;
     attachListEl.innerHTML = "";
     attachTray.hidden = pendingImages.length === 0;
+    var vdr = $("visionDecodeRow");
+    if(vdr) vdr.hidden = pendingImages.length === 0;
     pendingImages.forEach(function(im, idx){
       var holder = document.createElement("div");
       holder.className = "attach-thumb";
