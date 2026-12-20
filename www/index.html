@@ -107,6 +107,9 @@
     50%{transform:scale(1.07);opacity:1}
   }
   body.thinking .orb{animation-duration:1.4s}
+  .orb{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;will-change:transform}
+  .orb.orb-dragging{cursor:grabbing}
+  .orb.orb-live{animation:none}
   .empty-title{margin:0;font-size:31px;font-weight:700;letter-spacing:-.02em}
   .empty-sub{margin:10px 0 0;color:var(--muted);font-size:14px;letter-spacing:.01em}
   .empty-hint{
@@ -561,7 +564,7 @@
   <main class="feed-wrap" id="feedWrap">
     <div class="feed">
       <section class="empty-state" id="emptyState">
-        <div class="orb" aria-hidden="true"><canvas class="fluid-emblem" width="384" height="384"></canvas></div>
+        <div class="orb" id="orbDrag" aria-hidden="true"><canvas class="fluid-emblem" width="384" height="384"></canvas></div>
         <h1 class="empty-title">Vexia Zovex</h1>
         <p class="empty-sub">v1.0 — Kaze • Forged by Vexia Studio</p>
         <div class="empty-hint" id="emptyHints">
@@ -1879,6 +1882,10 @@
     uniform float uTime;
     uniform float uSurge;
     uniform vec2 uRes;
+    uniform vec2 u_pointer;
+    uniform float u_rippleTime;
+    uniform vec2 u_ripplePos;
+    uniform float u_velocity;
     float hash(vec3 p){
       p = fract(p * 0.3183099 + vec3(0.1, 0.17, 0.13));
       p *= 17.0;
@@ -1962,10 +1969,22 @@
       float dx = displacement(normalize(s + tangent * e), t) - d0;
       float dy = displacement(normalize(s + bitan * e), t) - d0;
       vec3 n = normalize(s - (tangent * dx + bitan * dy) * 2.3);
+      float ripAge = u_rippleTime;
+      float ripEnv = exp(-ripAge * 1.9) * (1.0 - exp(-ripAge * 26.0));
+      float ripD = length(p - u_ripplePos);
+      float ripR = ripAge * 1.35;
+      float ripQ1 = (ripD - ripR) * 13.0;
+      float ripQ2 = (ripD - ripR * 0.62) * 16.0;
+      float rip = (exp(-ripQ1 * ripQ1) + exp(-ripQ2 * ripQ2) * 0.5) * ripEnv;
+      vec2 ripDir = (ripD > 0.0001) ? (p - u_ripplePos) / ripD : vec2(0.0, 1.0);
+      vec3 ripN = tangent * ripDir.x + bitan * ripDir.y;
+      n = normalize(n + ripN * rip * 1.1);
       vec3 V = normalize(ro - hit);
       float ang = atan(s.z, s.x);
       float warpN = fbm(s * 2.0 + vec3(0.0, t * 0.10, -t * 0.08));
-      float band = sin(ang * 3.0 + s.y * 7.2 + warpN * 7.0 - t * (1.1 + uSurge * 0.9));
+      float stir = exp(-length(p - u_pointer) * 2.8) * clamp(u_velocity * 1.6, 0.0, 1.0);
+      warpN += stir * fbm(s * 3.2 + vec3(t * 2.6, -t * 2.1, t * 1.7)) * 2.2;
+      float band = sin(ang * 3.0 + s.y * 7.2 + warpN * 7.0 - t * (1.1 + uSurge * 0.9 + u_velocity * 0.8));
       float band2 = sin(s.y * 9.0 - t * 1.4 + warpN * 5.0 + ang * 2.0);
       float band3 = sin(ang * 2.0 - s.y * 10.0 + warpN * 9.0 + t * (0.8 + uSurge * 0.5));
       vec3 base = palette(0.42 + band * 0.20 + band2 * 0.07 + s.y * 0.10);
@@ -1994,6 +2013,8 @@
       col += vec3(0.70, 0.95, 1.00) * pow(fres, 6.0) * (0.6 + 0.4 * sin(t * 2.0 + ang * 6.0)) * 0.35;
       float glowBand = smoothstep(0.55, 1.0, band) * (0.5 + 0.5 * warpN);
       col += palette(0.30 + band * 0.08) * glowBand * (0.35 + uSurge * 0.30);
+      vec3 ripCol = mix(vec3(0.15, 0.85, 1.00), vec3(0.95, 0.25, 1.00), clamp(0.5 + 0.5 * sin(ang * 3.0 + ripD * 9.0 - ripAge * 18.0), 0.0, 1.0));
+      col += ripCol * rip * 1.05;
       col = col / (1.0 + col * 0.26);
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(luma), col, 1.28);
@@ -2038,7 +2059,11 @@
       canvas: canvas, ctx: ctx,
       uTime: ctx.getUniformLocation(prog, "uTime"),
       uSurge: ctx.getUniformLocation(prog, "uSurge"),
-      uRes: ctx.getUniformLocation(prog, "uRes")
+      uRes: ctx.getUniformLocation(prog, "uRes"),
+      uPointer: ctx.getUniformLocation(prog, "u_pointer"),
+      uRippleTime: ctx.getUniformLocation(prog, "u_rippleTime"),
+      uRipplePos: ctx.getUniformLocation(prog, "u_ripplePos"),
+      uVelocity: ctx.getUniformLocation(prog, "u_velocity")
     };
     canvas.addEventListener("webglcontextlost", function(ev){
       ev.preventDefault();
@@ -2060,6 +2085,10 @@
       ctx.uniform1f(fluidGL.uTime, t);
       ctx.uniform1f(fluidGL.uSurge, Math.max(0, Math.min(1, (speed - 1) / 1.6)));
       ctx.uniform2f(fluidGL.uRes, fluidGL.canvas.width, fluidGL.canvas.height);
+      ctx.uniform2f(fluidGL.uPointer, orbPointer.x, orbPointer.y);
+      ctx.uniform1f(fluidGL.uRippleTime, orbRippleAge);
+      ctx.uniform2f(fluidGL.uRipplePos, orbRipplePos.x, orbRipplePos.y);
+      ctx.uniform1f(fluidGL.uVelocity, orbVelocity);
       ctx.drawArrays(ctx.TRIANGLES, 0, 3);
       return true;
     }
@@ -2146,6 +2175,15 @@
     ctx.strokeStyle = edge;
     ctx.lineWidth = 2;
     ctx.stroke();
+    if(orbRippleAge < 1.4){
+      var ripR2 = Math.max(0.1, orbRippleAge * 130);
+      var ripX = cx + orbRipplePos.x * 106, ripY = cy - orbRipplePos.y * 106;
+      ctx.beginPath();
+      ctx.arc(ripX, ripY, ripR2, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(232,121,249," + (0.55 * Math.exp(-orbRippleAge * 2.2)).toFixed(3) + ")";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
     return true;
   }
 
@@ -2168,6 +2206,115 @@
   function fluidIsThinking(){
     return document.body.classList.contains("thinking") || !!document.querySelector(".msg.streaming, .msg.thinking");
   }
+  /* ================= Orb pointer physics (drag / tap ripple / rub stir) ================= */
+  var orbPointer = { x: 2, y: 2 };
+  var orbRipplePos = { x: 0, y: 0 };
+  var orbRippleAge = 10, orbVelocity = 0;
+  var orbDragEl = document.getElementById("orbDrag");
+  var orbState = {
+    dragging: false, pointerId: null,
+    startX: 0, startY: 0, maxD: 150,
+    posX: 0, posY: 0, velX: 0, velY: 0,
+    targetX: 0, targetY: 0, lastRippleT: 0,
+    lastPX: 0, lastPY: 0, lastPT: 0, ptrVel: 0
+  };
+  function orbLocalPos(ev){
+    var rect = orbDragEl.getBoundingClientRect();
+    var cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    var half = Math.max(1, rect.width / 2);
+    return {
+      x: Math.max(-1.4, Math.min(1.4, (ev.clientX - cx) / half)),
+      y: Math.max(-1.4, Math.min(1.4, (cy - ev.clientY) / half))
+    };
+  }
+  function orbFireRipple(ev, force){
+    var now = (window.performance && performance.now) ? performance.now() : Date.now();
+    if(!force && now - orbState.lastRippleT < 170) return;
+    orbState.lastRippleT = now;
+    var lp = orbLocalPos(ev);
+    orbRipplePos.x = lp.x; orbRipplePos.y = lp.y;
+    orbPointer.x = lp.x; orbPointer.y = lp.y;
+    orbRippleAge = 0;
+  }
+  function orbStepPhysics(dt){
+    if(!orbDragEl) return;
+    var s = orbState, steps = Math.max(1, Math.min(4, Math.ceil(dt / 0.016))), h = dt / steps, i;
+    var k = s.dragging ? 170 : 95, c = s.dragging ? 21 : 8.5;
+    for(i = 0; i < steps; i++){
+      s.velX += ((s.targetX - s.posX) * k - s.velX * c) * h;
+      s.velY += ((s.targetY - s.posY) * k - s.velY * c) * h;
+      s.posX += s.velX * h;
+      s.posY += s.velY * h;
+    }
+    var speed = Math.hypot(s.velX, s.velY);
+    orbVelocity += ((Math.min(1.6, speed / 700)) - orbVelocity) * 0.18;
+    s.ptrVel *= Math.exp(-dt * 2.2);
+    var pv = Math.min(1.6, s.ptrVel / 850);
+    if(pv > orbVelocity) orbVelocity = pv;
+    var settled = !s.dragging && speed < 6 && Math.hypot(s.posX, s.posY) < 0.6;
+    if(settled){
+      s.posX = 0; s.posY = 0; s.velX = 0; s.velY = 0;
+      orbDragEl.style.transform = "";
+      orbDragEl.classList.remove("orb-live");
+      return;
+    }
+    var stretch = Math.min(0.20, speed / 5200);
+    var ang = speed > 12 ? Math.atan2(s.velY, s.velX) * 180 / Math.PI : 0;
+    var tr = "translate(" + s.posX.toFixed(1) + "px," + s.posY.toFixed(1) + "px)";
+    if(stretch > 0.004){
+      tr += " rotate(" + ang.toFixed(1) + "deg) scale(" + (1 + stretch).toFixed(3) + "," + (1 - stretch * 0.55).toFixed(3) + ") rotate(" + (-ang).toFixed(1) + "deg)";
+    }
+    orbDragEl.style.transform = tr;
+  }
+  if(orbDragEl && !fluidReduced){
+    orbDragEl.addEventListener("contextmenu", function(ev){ ev.preventDefault(); });
+    orbDragEl.addEventListener("pointerdown", function(ev){
+      var s = orbState;
+      if(s.dragging) return;
+      s.dragging = true; s.pointerId = ev.pointerId;
+      s.startX = ev.clientX; s.startY = ev.clientY;
+      s.lastPX = ev.clientX; s.lastPY = ev.clientY; s.ptrVel = 0;
+      s.lastPT = (window.performance && performance.now) ? performance.now() : Date.now();
+      s.targetX = s.posX; s.targetY = s.posY;
+      var rect = orbDragEl.getBoundingClientRect();
+      s.maxD = Math.max(80, Math.min(200, rect.width * 1.7));
+      orbDragEl.classList.add("orb-dragging");
+      orbDragEl.classList.add("orb-live");
+      try{ orbDragEl.setPointerCapture(ev.pointerId); }catch(e){}
+      orbFireRipple(ev, true);
+      if(ev.preventDefault) ev.preventDefault();
+    });
+    orbDragEl.addEventListener("pointermove", function(ev){
+      var s = orbState;
+      if(!s.dragging || ev.pointerId !== s.pointerId) return;
+      var dx = (ev.clientX - s.startX) * 0.85, dy = (ev.clientY - s.startY) * 0.85;
+      var len = Math.hypot(dx, dy);
+      if(len > s.maxD){ dx *= s.maxD / len; dy *= s.maxD / len; }
+      s.targetX = dx; s.targetY = dy;
+      var nowT = (window.performance && performance.now) ? performance.now() : Date.now();
+      var mdt = (nowT - s.lastPT) / 1000;
+      if(mdt > 0.004){
+        var inst = Math.hypot(ev.clientX - s.lastPX, ev.clientY - s.lastPY) / mdt;
+        s.ptrVel += (Math.min(1600, inst) - s.ptrVel) * 0.45;
+      }
+      s.lastPX = ev.clientX; s.lastPY = ev.clientY; s.lastPT = nowT;
+      var lp = orbLocalPos(ev);
+      orbPointer.x = lp.x; orbPointer.y = lp.y;
+      orbFireRipple(ev, false);
+    });
+    function orbRelease(ev){
+      var s = orbState;
+      if(!s.dragging || (ev && ev.pointerId !== s.pointerId)) return;
+      s.dragging = false; s.pointerId = null;
+      s.targetX = 0; s.targetY = 0;
+      orbDragEl.classList.remove("orb-dragging");
+      try{ if(ev) orbDragEl.releasePointerCapture(ev.pointerId); }catch(e){}
+      if(ev && ev.preventDefault) ev.preventDefault();
+    }
+    orbDragEl.addEventListener("pointerup", orbRelease);
+    orbDragEl.addEventListener("pointercancel", orbRelease);
+  }
+
   function fluidFrame(ts){
     fluidRAF = null;
     if(fluidReduced || document.hidden) return;
@@ -2180,6 +2327,8 @@
     var target = fluidIsThinking() ? 2.6 : 1;
     fluidSpeed += (target - fluidSpeed) * 0.05;
     fluidTime += dt * fluidSpeed;
+    orbRippleAge += dt;
+    orbStepPhysics(dt);
     if(drawFluidSprite(fluidTime, fluidSpeed)) paintAllEmblems();
     fluidRAF = requestAnimationFrame(fluidFrame);
   }
