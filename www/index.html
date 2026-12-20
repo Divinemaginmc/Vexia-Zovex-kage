@@ -121,6 +121,13 @@
   .orb{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;will-change:transform}
   .orb.orb-dragging{cursor:grabbing}
   .orb.orb-live{animation:none}
+  .orb.orb-speaking{animation:orbSpeakPulse .9s ease-in-out infinite}
+  @keyframes orbSpeakPulse{0%,100%{filter:brightness(1.12)}50%{filter:brightness(1.5)}}
+  @media (prefers-reduced-motion: reduce){.orb.orb-speaking{animation:none}}
+  .voice-setting-label{display:block;font-size:12px;color:var(--text);opacity:.72;margin:12px 0 4px}
+  .voice-range{width:100%;accent-color:var(--accent)}
+  .voice-check{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--text);margin-top:12px}
+  .voice-check input{width:18px;height:18px;accent-color:var(--accent)}
 
   /* ---------- Boot intro (first-launch splash) ---------- */
   #bootIntro{position:fixed;inset:0;z-index:9999;background:#000;color:#fff;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:opacity .48s ease,transform .48s ease,visibility .48s}
@@ -1378,11 +1385,29 @@
 
           <div class="card">
             <h3>Voice in / out <span class="tag">Built*</span></h3>
-            <p>Read the last assistant reply aloud with text-to-speech, or dictate into the composer. *Uses the WebView&rsquo;s built-in speech support — if your Android WebView build has none, Zovex will say so instead of pretending.</p>
+            <p>Read replies aloud or dictate into the composer. <strong>Phone voice</strong> (in the APK) uses the Android voices already installed on your phone — Google, Samsung, eSpeak/RHVoice — fully offline. <strong>Browser voice</strong> is the preview fallback. Sentences queue one by one so long replies never cut out, and the orb pulses while Zovex speaks.</p>
             <div class="agent-actions">
               <button class="btn-secondary" id="speakLastBtn" type="button">Read last reply</button>
               <button class="btn-secondary" id="stopSpeakBtn" type="button">Stop voice</button>
               <button class="btn-secondary" id="voiceInputBtn" type="button">Dictate into composer</button>
+            </div>
+            <label class="voice-setting-label" for="voiceModeSelect">Voice engine</label>
+            <select class="agent-input" id="voiceModeSelect" aria-label="Voice engine">
+              <option value="auto">Auto — best available (phone voice in APK, browser voice in previews)</option>
+              <option value="native">Phone voice — Android voices, offline (APK)</option>
+              <option value="browser">Browser voice — Web Speech fallback (previews)</option>
+            </select>
+            <label class="voice-setting-label" for="nativeVoiceSelect">Phone voice</label>
+            <select class="agent-input" id="nativeVoiceSelect" aria-label="Phone voice" disabled>
+              <option value="">Phone voices load in the APK…</option>
+            </select>
+            <label class="voice-setting-label" for="voiceRateRange">Speed — <span id="voiceRateValue">1.00&times;</span></label>
+            <input class="voice-range" id="voiceRateRange" type="range" min="0.6" max="1.4" step="0.05" value="1" aria-label="Speech speed">
+            <label class="voice-setting-label" for="voicePitchRange">Pitch — <span id="voicePitchValue">1.00&times;</span></label>
+            <input class="voice-range" id="voicePitchRange" type="range" min="0.6" max="1.4" step="0.05" value="1" aria-label="Speech pitch">
+            <label class="voice-check"><input id="bargeInToggle" type="checkbox" checked> Talk to interrupt — dictation barge-in stops speech instantly</label>
+            <div class="agent-actions" style="margin-top:10px">
+              <button class="btn-secondary" id="openTtsSettingsBtn" type="button">Phone voice settings</button>
             </div>
             <div class="agent-status" id="voiceStatus" role="status">Voice idle.</div>
           </div>
@@ -3355,7 +3380,7 @@
     try{
       if(performance && performance.memory) line("JS heap", Math.round(performance.memory.usedJSHeapSize / 1048576) + " MB");
     }catch(e){}
-    line("Speech synthesis", ("speechSynthesis" in window) ? "available" : "not available in this WebView");
+    line("Speech synthesis", zovexBridge() ? "native phone voice (APK bridge)" : (("speechSynthesis" in window) ? "available (browser voice)" : "not available in this WebView"));
     line("Speech recognition", (window.SpeechRecognition || window.webkitSpeechRecognition) ? "available" : "not available in this WebView");
     line("Notifications", (typeof Notification !== "undefined") ? Notification.permission : "not available");
     line("Secure context", window.isSecureContext ? "yes" : "no");
@@ -3382,44 +3407,286 @@
       .trim()
       .slice(0, 1400);
   }
-  function speakText(text){
-    if(!("speechSynthesis" in window)){
-      agentSetVoiceStatus("Speech synthesis is not available in this WebView build.");
+  /* ----- VoiceEngine: chunked queue over native bridge / browser voice ----- */
+  var VOICE_SETTINGS_KEY = "vexia_zovex_voice_settings";
+  var voiceSettings = loadJSON(VOICE_SETTINGS_KEY, null) || {};
+  if(["auto","native","browser"].indexOf(voiceSettings.mode) < 0) voiceSettings.mode = "auto";
+  voiceSettings.rate = Math.min(1.4, Math.max(0.6, Number(voiceSettings.rate) || 1));
+  voiceSettings.pitch = Math.min(1.4, Math.max(0.6, Number(voiceSettings.pitch) || 1));
+  if(typeof voiceSettings.nativeVoice !== "string") voiceSettings.nativeVoice = "";
+  voiceSettings.bargeIn = voiceSettings.bargeIn !== false;
+  function saveVoiceSettings(){ saveJSON(VOICE_SETTINGS_KEY, voiceSettings); }
+  function zovexBridge(){
+    try{
+      if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.ZovexBridge) return Capacitor.Plugins.ZovexBridge;
+    }catch(e){}
+    return null;
+  }
+  var voiceEngine = { speaking: false, token: 0, bridgeWired: false };
+  var agentNativeListening = false;
+  function setVoiceOrbSpeaking(on){
+    var orb = $("orbDrag");
+    if(orb) orb.classList.toggle("orb-speaking", !!on);
+    document.body.classList.toggle("voice-speaking", !!on);
+  }
+  function chunkSpeakText(text, maxLen){
+    maxLen = maxLen || 200;
+    var clean = String(text || "").replace(/\s+/g, " ").trim();
+    if(!clean) return [];
+    var parts = clean.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [clean];
+    var chunks = [], cur = "";
+    parts.forEach(function(part){
+      var pt = String(part || "").trim();
+      if(!pt) return;
+      if(pt.length > maxLen){
+        if(cur){ chunks.push(cur); cur = ""; }
+        while(pt.length > maxLen){
+          var cut = pt.lastIndexOf(" ", maxLen);
+          if(cut < 80) cut = maxLen;
+          chunks.push(pt.slice(0, cut).trim());
+          pt = pt.slice(cut).trim();
+        }
+        cur = pt;
+      }else if((cur ? cur + " " + pt : pt).length <= maxLen){
+        cur = cur ? cur + " " + pt : pt;
+      }else{
+        chunks.push(cur); cur = pt;
+      }
+    });
+    if(cur) chunks.push(cur);
+    return chunks.filter(function(x){ return x; });
+  }
+  function pickWebVoice(){
+    try{
+      if(!("speechSynthesis" in window)) return null;
+      var voices = window.speechSynthesis.getVoices() || [];
+      var lang = String(navigator.language || "en").split("-")[0].toLowerCase();
+      for(var i = 0; i < voices.length; i++){
+        if(voices[i].default) return voices[i];
+      }
+      for(var j = 0; j < voices.length; j++){
+        if(String(voices[j].lang || "").toLowerCase().indexOf(lang) === 0) return voices[j];
+      }
+    }catch(e){}
+    return null;
+  }
+  function speakChunkWeb(text){
+    return new Promise(function(resolve, reject){
+      if(!("speechSynthesis" in window)){ reject(new Error("browser voice is not available in this WebView")); return; }
+      try{
+        var utter = null;
+        if(typeof SpeechSynthesisUtterance !== "undefined") utter = new SpeechSynthesisUtterance(text);
+        if(!utter){ reject(new Error("speech utterance unsupported here")); return; }
+        utter.rate = voiceSettings.rate;
+        utter.pitch = voiceSettings.pitch;
+        var wv = pickWebVoice();
+        if(wv) utter.voice = wv;
+        var settled = false;
+        utter.onend = function(){ if(!settled){ settled = true; resolve(); } };
+        utter.onerror = function(e){ if(!settled){ settled = true; reject(new Error((e && e.error) || "browser voice error")); } };
+        window.speechSynthesis.speak(utter);
+      }catch(e){ reject(e); }
+    });
+  }
+  function speakChunkNative(text){
+    var bridge = zovexBridge();
+    if(!bridge || typeof bridge.speak !== "function") return Promise.reject(new Error("phone voice bridge not ready"));
+    var opts = { text: text, rate: voiceSettings.rate, pitch: voiceSettings.pitch };
+    if(voiceSettings.nativeVoice) opts.voiceName = voiceSettings.nativeVoice;
+    return Promise.resolve(bridge.speak(opts));
+  }
+  function resolveVoiceEngineKind(){
+    var bridge = zovexBridge();
+    if(voiceSettings.mode === "native"){
+      if(bridge) return "native";
+      if("speechSynthesis" in window) return "browser";
+      throw new Error("phone voice lives in the Zovex APK — this preview has no browser voice either");
+    }
+    if(voiceSettings.mode === "browser") return "browser";
+    return bridge ? "native" : "browser";
+  }
+  async function voiceSpeak(text){
+    var clean = cleanSpokenText(text);
+    if(!clean){ agentSetVoiceStatus("Nothing to speak yet."); return false; }
+    stopSpeaking(false);
+    var myToken = ++voiceEngine.token;
+    var kind = null;
+    try{ kind = resolveVoiceEngineKind(); }
+    catch(e){
+      agentSetVoiceStatus("Voice unavailable: " + e.message + ".");
       showToast("Voice unavailable here");
       return false;
     }
+    var chunks = chunkSpeakText(clean, 200);
+    voiceEngine.speaking = true;
+    setVoiceOrbSpeaking(true);
+    agentSetVoiceStatus("Speaking with " + (kind === "native" ? "phone voice" : "browser voice") + "\u2026 tap \u201CStop voice\u201D to interrupt.");
+    var completed = true;
     try{
-      window.speechSynthesis.cancel();
-      var clean = cleanSpokenText(text);
-      if(!clean){ agentSetVoiceStatus("Nothing to speak yet."); return false; }
-      var utter = null;
-      if(typeof SpeechSynthesisUtterance !== "undefined") utter = new SpeechSynthesisUtterance(clean);
-      if(!utter){ agentSetVoiceStatus("Speech utterance unsupported here."); return false; }
-      utter.rate = 0.98; utter.pitch = 0.95;
-      utter.onend = function(){ agentSetVoiceStatus("Finished speaking."); };
-      window.speechSynthesis.speak(utter);
-      agentSetVoiceStatus("Speaking\u2026 tap \u201CStop voice\u201D to interrupt.");
-      return true;
+      for(var i = 0; i < chunks.length; i++){
+        if(myToken !== voiceEngine.token){ completed = false; break; }
+        if(kind === "native") await speakChunkNative(chunks[i]);
+        else await speakChunkWeb(chunks[i]);
+      }
     }catch(e){
-      agentSetVoiceStatus("Speech failed in this WebView.");
+      completed = false;
+      if(myToken === voiceEngine.token){
+        agentSetVoiceStatus("Voice issue: " + (e && e.message ? e.message : e) + " \u2014 try another voice mode.");
+      }
+    }
+    if(myToken === voiceEngine.token){
+      voiceEngine.speaking = false;
+      setVoiceOrbSpeaking(false);
+      if(completed) agentSetVoiceStatus("Finished speaking.");
+    }
+    return true;
+  }
+  function speakText(text){
+    if(!zovexBridge() && !("speechSynthesis" in window)){
+      agentSetVoiceStatus("No voice engine in this build \u2014 install the APK for phone voices, or open in Chrome for browser voice.");
+      showToast("Voice unavailable here");
       return false;
     }
+    voiceSpeak(text);
+    return true;
   }
-  function stopSpeaking(){
+  function stopSpeaking(announce){
+    voiceEngine.token++;
+    voiceEngine.speaking = false;
+    setVoiceOrbSpeaking(false);
     try{ if("speechSynthesis" in window) window.speechSynthesis.cancel(); }catch(e){}
-    agentSetVoiceStatus("Voice stopped.");
+    try{
+      var bridge = zovexBridge();
+      if(bridge && typeof bridge.stopSpeaking === "function") Promise.resolve(bridge.stopSpeaking()).catch(function(){});
+    }catch(e){}
+    if(announce !== false) agentSetVoiceStatus("Voice stopped.");
   }
-  function startDictation(){
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if(!SR){
-      agentSetVoiceStatus("Speech recognition is not available in this WebView build \u2014 dictate unsupported here.");
-      showToast("Dictation unavailable here");
+  function appendDictatedText(txt){
+    if(!txt) return;
+    composer.value = (composer.value ? composer.value.replace(/\s+$/, " ") : "") + txt;
+    resizeComposer();
+    updateSendBtn();
+  }
+  function bridgeEventText(data){
+    if(!data) return "";
+    if(typeof data.text === "string") return data.text;
+    if(data.value && typeof data.value.text === "string") return data.value.text;
+    return "";
+  }
+  function setupBridgeListeners(){
+    if(voiceEngine.bridgeWired) return;
+    var bridge = zovexBridge();
+    if(!bridge || typeof bridge.addListener !== "function") return;
+    voiceEngine.bridgeWired = true;
+    try{
+      bridge.addListener("ttsStart", function(){ voiceEngine.speaking = true; setVoiceOrbSpeaking(true); });
+      bridge.addListener("ttsDone", function(){});
+      bridge.addListener("ttsError", function(data){
+        var msg = (data && (data.message || data.error)) || "phone voice error";
+        if(voiceEngine.speaking) agentSetVoiceStatus("Phone voice issue: " + msg);
+      });
+      bridge.addListener("partialTranscript", function(data){
+        var txt = bridgeEventText(data);
+        if(voiceEngine.speaking && voiceSettings.bargeIn){
+          stopSpeaking(false);
+          agentSetVoiceStatus("Barge-in: speech interrupted \u2014 keep talking\u2026");
+        }else if(txt){
+          agentSetVoiceStatus("Listening: \u201C" + txt.slice(0, 80) + "\u201D");
+        }
+      });
+      bridge.addListener("finalTranscript", function(data){
+        var txt = bridgeEventText(data);
+        agentNativeListening = false;
+        if(txt){
+          appendDictatedText(txt);
+          agentSetVoiceStatus("Dictated: \u201C" + txt.slice(0, 80) + "\u201D");
+        }
+      });
+      bridge.addListener("listeningError", function(data){
+        agentNativeListening = false;
+        agentSetVoiceStatus("Dictation error: " + ((data && (data.message || data.error)) || "recognizer unavailable") + ".");
+      });
+      bridge.addListener("listeningEnd", function(){ agentNativeListening = false; });
+    }catch(e){}
+  }
+  async function refreshNativeVoices(){
+    var sel = $("nativeVoiceSelect");
+    var bridge = zovexBridge();
+    if(bridge) setupBridgeListeners();
+    if(!sel) return;
+    sel.innerHTML = "";
+    if(!bridge || typeof bridge.getVoices !== "function"){
+      var o0 = document.createElement("option");
+      o0.value = "";
+      o0.textContent = "Phone voices \u2014 available in the Zovex APK (browser preview has none)";
+      sel.appendChild(o0);
+      sel.disabled = true;
       return;
     }
+    try{
+      var data = await bridge.getVoices();
+      var voices = (data && data.voices) || [];
+      var o1 = document.createElement("option");
+      o1.value = "";
+      o1.textContent = voices.length ? "Default phone voice (" + (data.currentEngine || "Android TTS") + ")" : "No phone voices reported by Android";
+      sel.appendChild(o1);
+      voices.forEach(function(v){
+        var o = document.createElement("option");
+        o.value = v.name || "";
+        o.textContent = (v.name || "Voice") + " \u00B7 " + (v.locale || "") + (v.networkRequired ? " \u00B7 online" : " \u00B7 offline");
+        sel.appendChild(o);
+      });
+      sel.disabled = !voices.length;
+      if(voiceSettings.nativeVoice) sel.value = voiceSettings.nativeVoice;
+    }catch(e){
+      var o2 = document.createElement("option");
+      o2.value = "";
+      o2.textContent = "Phone voices unavailable: " + (e && e.message ? e.message : e);
+      sel.appendChild(o2);
+      sel.disabled = true;
+    }
+  }
+
+  async function startNativeDictation(bridge){
+    if(agentNativeListening){
+      try{ await bridge.stopListening(); }catch(e){}
+      agentNativeListening = false;
+      agentSetVoiceStatus("Dictation stopped.");
+      return;
+    }
+    setupBridgeListeners();
+    try{
+      await bridge.startListening({ lang: navigator.language || "en-US" });
+      agentNativeListening = true;
+      agentSetVoiceStatus("Listening on the phone recognizer\u2026 tap \u201CDictate\u201D again to stop.");
+    }catch(e){
+      agentSetVoiceStatus("Phone dictation could not start: " + (e && e.message ? e.message : e));
+    }
+  }
+  function startDictation(){
+    var bridge = zovexBridge();
     if(agentRecognition){
       try{ agentRecognition.stop(); }catch(e){}
       agentRecognition = null;
       agentSetVoiceStatus("Dictation stopped.");
+      return;
+    }
+    if(agentNativeListening && bridge && typeof bridge.stopListening === "function"){
+      startNativeDictation(bridge);
+      return;
+    }
+    if(voiceEngine.speaking){
+      stopSpeaking(false);
+      agentSetVoiceStatus(voiceSettings.bargeIn ? "Barge-in: speech stopped \u2014 listening\u2026" : "Speech stopped \u2014 listening\u2026");
+    }
+    if(bridge && typeof bridge.startListening === "function"){
+      startNativeDictation(bridge);
+      return;
+    }
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){
+      agentSetVoiceStatus("Speech recognition is not available in this WebView build \u2014 dictate unsupported here.");
+      showToast("Dictation unavailable here");
       return;
     }
     try{
@@ -3434,12 +3701,15 @@
         var txt = String(res[0].transcript || "").trim();
         if(!txt) return;
         if(res.isFinal){
-          composer.value = (composer.value ? composer.value.replace(/\s+$/, " ") : "") + txt;
-          resizeComposer();
-          updateSendBtn();
+          appendDictatedText(txt);
           agentSetVoiceStatus("Dictated: \u201C" + txt.slice(0, 80) + "\u201D");
         }else{
-          agentSetVoiceStatus("Listening\u2026");
+          if(voiceEngine.speaking && voiceSettings.bargeIn){
+            stopSpeaking(false);
+            agentSetVoiceStatus("Barge-in: speech interrupted \u2014 keep talking\u2026");
+          }else{
+            agentSetVoiceStatus("Listening\u2026");
+          }
         }
       };
       rec.onerror = function(e){
@@ -3777,6 +4047,60 @@
   });
   if(stopSpeakBtn) stopSpeakBtn.addEventListener("click", stopSpeaking);
   if(voiceInputBtn) voiceInputBtn.addEventListener("click", startDictation);
+  var voiceModeSelect = $("voiceModeSelect"), voiceRateRange = $("voiceRateRange"), voicePitchRange = $("voicePitchRange");
+  var voiceRateValue = $("voiceRateValue"), voicePitchValue = $("voicePitchValue");
+  var nativeVoiceSelect = $("nativeVoiceSelect"), bargeInToggle = $("bargeInToggle"), openTtsSettingsBtn = $("openTtsSettingsBtn");
+  function syncVoiceControls(){
+    if(voiceModeSelect) voiceModeSelect.value = voiceSettings.mode;
+    if(voiceRateRange) voiceRateRange.value = String(voiceSettings.rate);
+    if(voicePitchRange) voicePitchRange.value = String(voiceSettings.pitch);
+    if(voiceRateValue) voiceRateValue.textContent = Number(voiceSettings.rate).toFixed(2) + "\u00D7";
+    if(voicePitchValue) voicePitchValue.textContent = Number(voiceSettings.pitch).toFixed(2) + "\u00D7";
+    if(bargeInToggle) bargeInToggle.checked = !!voiceSettings.bargeIn;
+  }
+  if(voiceModeSelect) voiceModeSelect.addEventListener("change", function(){
+    voiceSettings.mode = voiceModeSelect.value;
+    saveVoiceSettings();
+    refreshNativeVoices();
+    var bridgeNow = zovexBridge();
+    var label = voiceSettings.mode === "native" ? (bridgeNow ? "phone voice (offline)" : "phone voice — APK only, browser voice will substitute in previews")
+      : voiceSettings.mode === "browser" ? "browser voice"
+      : (bridgeNow ? "auto: phone voice" : "auto: browser voice (no APK bridge here)");
+    agentSetVoiceStatus("Voice engine: " + label + ".");
+  });
+  if(voiceRateRange) voiceRateRange.addEventListener("input", function(){
+    voiceSettings.rate = Math.min(1.4, Math.max(0.6, Number(voiceRateRange.value) || 1));
+    if(voiceRateValue) voiceRateValue.textContent = voiceSettings.rate.toFixed(2) + "\u00D7";
+    saveVoiceSettings();
+  });
+  if(voicePitchRange) voicePitchRange.addEventListener("input", function(){
+    voiceSettings.pitch = Math.min(1.4, Math.max(0.6, Number(voicePitchRange.value) || 1));
+    if(voicePitchValue) voicePitchValue.textContent = voiceSettings.pitch.toFixed(2) + "\u00D7";
+    saveVoiceSettings();
+  });
+  if(nativeVoiceSelect) nativeVoiceSelect.addEventListener("change", function(){
+    voiceSettings.nativeVoice = nativeVoiceSelect.value || "";
+    saveVoiceSettings();
+    var bridgeNow = zovexBridge();
+    if(bridgeNow && typeof bridgeNow.setVoice === "function"){
+      Promise.resolve(bridgeNow.setVoice({ voiceName: voiceSettings.nativeVoice })).catch(function(){});
+    }
+    agentSetVoiceStatus(voiceSettings.nativeVoice ? "Phone voice: " + voiceSettings.nativeVoice : "Phone voice: Android default.");
+  });
+  if(bargeInToggle) bargeInToggle.addEventListener("change", function(){
+    voiceSettings.bargeIn = !!bargeInToggle.checked;
+    saveVoiceSettings();
+  });
+  if(openTtsSettingsBtn) openTtsSettingsBtn.addEventListener("click", function(){
+    var bridgeNow = zovexBridge();
+    if(bridgeNow && typeof bridgeNow.openTtsSettings === "function"){
+      Promise.resolve(bridgeNow.openTtsSettings()).catch(function(){ agentSetVoiceStatus("Could not open phone voice settings."); });
+    }else{
+      agentSetVoiceStatus("In the APK this opens Android text-to-speech settings. In a browser: pick your OS voice in system settings.");
+    }
+  });
+  syncVoiceControls();
+  refreshNativeVoices();
   document.querySelectorAll("[data-agent-open]").forEach(function(btn){
     btn.addEventListener("click", function(){ openExternal(btn.getAttribute("data-agent-open")); });
   });
