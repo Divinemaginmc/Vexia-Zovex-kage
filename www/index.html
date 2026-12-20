@@ -663,6 +663,20 @@
   }
   .pin-card input:focus{border-color:rgba(56,189,248,.5)}
   .pin-actions{display:flex;justify-content:flex-end;gap:9px}
+  .conn-sheet{position:fixed;inset:0;z-index:85;background:rgba(0,0,0,.66);opacity:0;pointer-events:none;transition:opacity .22s ease}
+  .conn-sheet.open{opacity:1;pointer-events:auto}
+  .conn-panel{position:absolute;left:0;right:0;bottom:0;max-height:84vh;overflow-y:auto;background:#16161A;border-top:1px solid var(--line-strong);border-radius:22px 22px 0 0;padding:18px 20px calc(20px + var(--sab, 0px));box-shadow:0 -18px 50px rgba(0,0,0,.7);transform:translateY(24px);transition:transform .25s ease}
+  .conn-sheet.open .conn-panel{transform:none}
+  .conn-row{display:flex;align-items:center;gap:10px;padding:10px 6px;border-bottom:1px solid var(--line);border-radius:10px}
+  .conn-row.selected{background:rgba(56,189,248,.10)}
+  .conn-row-main{flex:1;min-width:0;text-align:left;background:none;border:none;color:inherit;font:inherit;cursor:pointer;padding:0}
+  .conn-name{font-weight:640;font-size:14.5px}
+  .conn-meta{font-size:12px;color:var(--muted);word-break:break-all;margin-top:2px}
+  .conn-badge{font-size:10.5px;font-weight:700;letter-spacing:.04em;padding:3px 8px;border-radius:999px;border:1px solid var(--line-strong);color:var(--muted);white-space:nowrap}
+  .conn-badge.local{color:#4ade80;border-color:rgba(74,222,128,.4)}
+  .conn-ping{font-size:11.5px;color:var(--muted);white-space:nowrap}
+  .conn-ping.ok{color:#4ade80}
+  .conn-del{background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:6px;line-height:1}
   .toast{
     position:fixed;left:50%;z-index:90;
     bottom:calc(104px + var(--sab));transform:translate(-50%,10px);
@@ -1183,6 +1197,27 @@
     </div>
   </div>
 
+  <div class="conn-sheet" id="connectorSheet">
+    <div class="conn-panel" role="dialog" aria-modal="true" aria-label="Keyless connectors">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+        <h3 style="margin:0;font-size:17px;font-weight:680">Keyless connectors</h3>
+        <button class="conn-del" id="connectorSheetClose" type="button" aria-label="Close connectors" style="font-size:20px">&times;</button>
+      </div>
+      <p style="margin:0 0 10px;font-size:13px;color:var(--muted);line-height:1.55">Tap a connector to try it first (tap again to clear). “Test ping” sends one tiny request now. Local loopback entries talk only to this device — e.g. Ollama running in Termux — and fail harmlessly when nothing is listening.</p>
+      <div id="connectorList"></div>
+      <h4 style="margin:18px 0 8px;font-size:14px">Add your own (keyless)</h4>
+      <div class="key-input"><input id="connCustomName" placeholder="Name (optional)" autocomplete="off" spellcheck="false" aria-label="Custom connector name"></div>
+      <div class="key-input" style="margin-top:8px"><input id="connCustomUrl" placeholder="Base URL e.g. http://localhost:11434/v1" autocomplete="off" spellcheck="false" aria-label="Custom connector base URL"></div>
+      <div class="key-input" style="margin-top:8px"><input id="connCustomModel" placeholder="Model e.g. llama3.2" autocomplete="off" spellcheck="false" aria-label="Custom connector model"></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="connCustomAdvToggle"> <span>Advanced: add an API key (optional)</span></label>
+      <div class="key-input" style="margin-top:8px" id="connCustomKeyRow" hidden><input type="password" id="connCustomKey" placeholder="API key (blank = keyless)" autocomplete="off" spellcheck="false" aria-label="Custom connector API key"></div>
+      <div class="agent-actions" style="margin-top:12px">
+        <button class="btn-primary" id="connCustomAdd" type="button">Add connector</button>
+      </div>
+      <div class="key-status" id="connectorFormStatus" role="status"></div>
+    </div>
+  </div>
+
   <!-- ===== Drawer ===== -->
   <div class="scrim" id="drawerScrim"></div>
   <aside class="drawer" id="drawer" aria-label="Conversations and settings">
@@ -1512,6 +1547,18 @@
             <p style="margin-top:10px">
               <span class="engine-live"><span class="status-dot" aria-hidden="true"></span><span id="cvimgStatusText">Not tried yet</span></span>
             </p>
+          </div>
+          <div class="card">
+            <h3>Keyless connectors <span class="tag">Experimental</span></h3>
+            <p>No API key needed: Zovex can route chat through free OpenAI-compatible endpoints (G4F community servers, plus a local Ollama/G4F on this device) with automatic fallback between them. Your saved Groq/Gemini keys still work — a selected connector is tried first, then your keys, then the keyless registry, then Pollinations. Prompts sent to cloud connectors go to those third-party servers; local ones never leave the device. Quality and availability vary by endpoint.</p>
+            <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="connAutoFallback"> <span>Auto-Fallback between connectors</span></label>
+            <p style="margin-top:10px">
+              <span class="engine-live"><span class="status-dot" aria-hidden="true"></span><span id="connectorStatusText">Default chain (your keys, then Pollinations)</span></span>
+            </p>
+            <div class="agent-actions" style="margin-top:10px">
+              <button class="btn-secondary" type="button" id="openConnectorSheetBtn">Connectors…</button>
+            </div>
+            <p class="key-hint">Selected: <span id="connectorSelectedLabel">none (auto chain)</span>. Each try waits up to 12s for a connection before switching.</p>
           </div>
         </div>
 
@@ -4654,6 +4701,288 @@
     return null;
   }
 
+  /* ================= Keyless connector layer (experimental) ================= */
+  var CONNECTORS_KEY = "vexia_zovex_connectors";
+  var KEYLESS_REGISTRY = [
+    { id: "g4f-auto", name: "G4F Auto Router", baseUrl: "https://g4f.space", defaultModel: "gpt-4o-mini", isLocal: false, priority: 1 },
+    { id: "g4f-pollinations", name: "G4F Pollinations Proxy", baseUrl: "https://g4f.space", defaultModel: "openai", isLocal: false, priority: 2 },
+    { id: "g4f-groq", name: "G4F Groq Proxy", baseUrl: "https://g4f.space", defaultModel: "llama-3.3-70b-versatile", isLocal: false, priority: 3 },
+    { id: "g4f-gemini", name: "G4F Gemini Proxy", baseUrl: "https://g4f.space", defaultModel: "gemini-2.0-flash", isLocal: false, priority: 4 },
+    { id: "g4f-nvidia", name: "G4F NVIDIA Proxy", baseUrl: "https://g4f.space", defaultModel: "meta/llama-3.1-70b-instruct", isLocal: false, priority: 5 },
+    { id: "local-ollama", name: "Local Termux / Ollama", baseUrl: "http://localhost:11434/v1", defaultModel: "llama3.2", isLocal: true, priority: 6 },
+    { id: "local-g4f", name: "Local G4F Server", baseUrl: "http://localhost:1337/v1", defaultModel: "gpt-4o-mini", isLocal: true, priority: 7 }
+  ];
+  var connectorPref = loadJSON(CONNECTORS_KEY, { selectedId: "", autoFallback: true, custom: [] });
+  if(!connectorPref || typeof connectorPref !== "object") connectorPref = { selectedId: "", autoFallback: true, custom: [] };
+  if(typeof connectorPref.selectedId !== "string") connectorPref.selectedId = "";
+  if(typeof connectorPref.autoFallback !== "boolean") connectorPref.autoFallback = true;
+  if(!Array.isArray(connectorPref.custom)) connectorPref.custom = [];
+  connectorPref.custom = connectorPref.custom.filter(function(c){ return c && c.id && c.baseUrl && c.defaultModel; });
+  var connPingState = {};
+  var connAutoFallbackEl = $("connAutoFallback"), connStatusEl = $("connectorStatusText"), connSelectedLabelEl = $("connectorSelectedLabel");
+  function saveConnectorPref(){ saveJSON(CONNECTORS_KEY, connectorPref); }
+  function connectorName(conn){ return (conn && conn.name) || "Connector"; }
+  function allConnectors(){
+    var list = KEYLESS_REGISTRY.slice();
+    connectorPref.custom.forEach(function(c){ list.push(c); });
+    list.sort(function(a, b){ return ((a.priority || 99) - (b.priority || 99)); });
+    return list;
+  }
+  function getConnectorById(id){
+    if(!id) return null;
+    var all = allConnectors();
+    for(var i = 0; i < all.length; i++){ if(all[i].id === id) return all[i]; }
+    return null;
+  }
+  function connectorChatUrl(conn){
+    var base = String((conn && conn.baseUrl) || "").trim().replace(/\/+$/, "");
+    if(!base) return "";
+    if(/\/chat\/completions$/.test(base)) return base;
+    if(/\/v1$/.test(base)) return base + "/chat/completions";
+    return base + "/v1/chat/completions";
+  }
+  function connectorAuthHeader(conn){
+    var k = conn && typeof conn.apiKey === "string" ? conn.apiKey.trim() : "";
+    return "Bearer " + (k || "keyless");
+  }
+  function connectorSetStatus(text){ if(connStatusEl) connStatusEl.textContent = text; }
+  function connectorNotify(msg){
+    connectorSetStatus(msg);
+    showToast(msg);
+  }
+  function connectorIdleStatusText(){
+    var sel = getConnectorById(connectorPref.selectedId);
+    if(sel) return "Selected first: " + connectorName(sel) + (connectorPref.autoFallback ? " + auto-fallback" : " (auto-fallback off)");
+    return connectorPref.autoFallback ? "Auto chain: your keys \u2192 keyless registry \u2192 Pollinations" : "Default chain (your keys, then Pollinations)";
+  }
+  function refreshConnectorLabels(){
+    if(connSelectedLabelEl){
+      var sel = getConnectorById(connectorPref.selectedId);
+      connSelectedLabelEl.textContent = sel ? connectorName(sel) : "none (auto chain)";
+    }
+    connectorSetStatus(connectorIdleStatusText());
+  }
+  function stepLabel(step){
+    if(!step) return "";
+    if(step.connector) return connectorName(step.connector);
+    if(step.provider === "groq") return "Groq";
+    if(step.provider === "gemini") return "Gemini";
+    if(step.provider === "pollinations") return "Pollinations";
+    return "next engine";
+  }
+  function buildConnectorPlan(){
+    var plan = [];
+    var sel = getConnectorById(connectorPref.selectedId);
+    if(sel) plan.push({ connector: sel });
+    if(apiKeys.groq) plan.push({ provider: "groq" });
+    if(apiKeys.gemini) plan.push({ provider: "gemini" });
+    if(connectorPref.autoFallback){
+      allConnectors().forEach(function(c){
+        if(sel && c.id === sel.id) return;
+        plan.push({ connector: c });
+      });
+    }
+    plan.push({ provider: "pollinations" });
+    return plan;
+  }
+  async function readSseAccum(res, signal, rawSink){
+    var reader = res.body.getReader();
+    var dec = null;
+    try{ dec = new TextDecoder(); }catch(e){ dec = null; }
+    var buf = "", acc = "";
+    while(true){
+      var part = await reader.read();
+      if(part.done) break;
+      var chunk = "";
+      if(dec){
+        chunk = dec.decode(part.value, { stream: true });
+      }else{
+        var bs = "", arr = part.value;
+        for(var bi = 0; bi < arr.length; bi++) bs += String.fromCharCode(arr[bi]);
+        try{ chunk = decodeURIComponent(escape(bs)); }catch(e2){ chunk = bs; }
+      }
+      rawSink.push(chunk);
+      buf += chunk;
+      var lines = buf.split("\n");
+      buf = lines.pop();
+      for(var i = 0; i < lines.length; i++){
+        var line = lines[i].trim();
+        if(line.indexOf("data:") !== 0) continue;
+        var payload = line.slice(5).trim();
+        if(!payload || payload === "[DONE]") continue;
+        try{
+          var j = JSON.parse(payload);
+          var ch = j && j.choices && j.choices[0];
+          if(ch && ch.delta && typeof ch.delta.content === "string") acc += ch.delta.content;
+          else if(ch && ch.message && typeof ch.message.content === "string") acc += ch.message.content;
+          else if(ch && typeof ch.text === "string") acc += ch.text;
+        }catch(e){}
+      }
+      if(signal && signal.aborted){ try{ reader.cancel(); }catch(e){} break; }
+    }
+    return acc;
+  }
+  async function fetchConnector(conn, messages, signal){
+    var url = connectorChatUrl(conn);
+    if(!url) throw new Error("Bad connector URL");
+    var res = await fetchWithTimeout(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": connectorAuthHeader(conn) },
+      body: JSON.stringify({ model: conn.defaultModel, messages: toOpenAIMessages(messages), stream: true, temperature: 0.7 })
+    }, 12000, signal);
+    if(!res.ok){
+      var herr = new Error(connectorName(conn) + " HTTP " + res.status);
+      herr.httpStatus = res.status;
+      throw herr;
+    }
+    if(res.body && res.body.getReader){
+      var rawSink = [], acc = "";
+      try{ acc = await readSseAccum(res, signal, rawSink); }
+      catch(e){
+        if(signal && signal.aborted) throw e;
+        if(!acc.trim()) throw e;
+      }
+      if(acc.trim()) return acc.trim();
+      var parsed = null;
+      try{ parsed = JSON.parse(rawSink.join("")); }catch(e){}
+      var fromJson = extractTextFromData(parsed);
+      if(fromJson && fromJson.trim()) return fromJson.trim();
+      throw new Error("Empty response from " + connectorName(conn));
+    }
+    var rawText = await res.text();
+    var dataJson = null;
+    try{ dataJson = JSON.parse(rawText); }catch(e){}
+    var text = extractTextFromData(dataJson);
+    if(!text && rawText && rawText.trim() && !(dataJson && typeof dataJson === "object")) text = rawText;
+    if(!text || !text.trim()) throw new Error("Empty response from " + connectorName(conn));
+    return text.trim();
+  }
+  async function pingConnector(conn){
+    var t0 = Date.now();
+    try{
+      var res = await fetchWithTimeout(connectorChatUrl(conn), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": connectorAuthHeader(conn) },
+        body: JSON.stringify({ model: conn.defaultModel, messages: [{ role: "user", content: "ping" }], stream: false, max_tokens: 1 })
+      }, 8000, undefined);
+      if(!res.ok) return { ok: false, text: "HTTP " + res.status };
+      return { ok: true, text: "Online \u00B7 " + (Date.now() - t0) + "ms" };
+    }catch(e){
+      return { ok: false, text: "Failed \u00B7 " + String((e && e.message) || e).slice(0, 44) };
+    }
+  }
+  function selectConnector(id){
+    connectorPref.selectedId = (connectorPref.selectedId === id) ? "" : id;
+    saveConnectorPref();
+    refreshConnectorLabels();
+    renderConnectorList();
+  }
+  function removeCustomConnector(id){
+    connectorPref.custom = connectorPref.custom.filter(function(c){ return c.id !== id; });
+    if(connectorPref.selectedId === id) connectorPref.selectedId = "";
+    saveConnectorPref();
+    refreshConnectorLabels();
+    renderConnectorList();
+  }
+  function renderConnectorList(){
+    var listEl = $("connectorList");
+    if(!listEl) return;
+    listEl.innerHTML = "";
+    allConnectors().forEach(function(conn){
+      var isSel = connectorPref.selectedId === conn.id;
+      var row = document.createElement("div");
+      row.className = "conn-row" + (isSel ? " selected" : "");
+      row.setAttribute("data-conn-id", conn.id);
+      var main = document.createElement("button");
+      main.type = "button"; main.className = "conn-row-main";
+      var nm = document.createElement("div"); nm.className = "conn-name";
+      nm.textContent = connectorName(conn) + (isSel ? " \u00B7 selected" : "");
+      var meta = document.createElement("div"); meta.className = "conn-meta";
+      meta.textContent = connectorChatUrl(conn) + " \u00B7 " + conn.defaultModel;
+      main.appendChild(nm); main.appendChild(meta);
+      main.addEventListener("click", function(){ selectConnector(conn.id); });
+      row.appendChild(main);
+      var badge = document.createElement("span");
+      badge.className = "conn-badge" + (conn.isLocal ? " local" : "");
+      badge.textContent = conn.isLocal ? "Local Loopback" : "Online Cloud";
+      row.appendChild(badge);
+      var ping = document.createElement("span"); ping.className = "conn-ping";
+      var st = connPingState[conn.id];
+      if(st){ ping.textContent = st.text; if(st.ok) ping.classList.add("ok"); }
+      row.appendChild(ping);
+      var pingBtn = document.createElement("button");
+      pingBtn.type = "button"; pingBtn.className = "btn-secondary"; pingBtn.textContent = "Test ping";
+      pingBtn.style.cssText = "min-height:32px;padding:0 10px;font-size:12px;border-radius:999px";
+      pingBtn.addEventListener("click", async function(){
+        pingBtn.disabled = true;
+        ping.textContent = "Pinging\u2026";
+        ping.classList.remove("ok");
+        var r = await pingConnector(conn);
+        connPingState[conn.id] = r;
+        ping.textContent = r.text;
+        if(r.ok) ping.classList.add("ok");
+        pingBtn.disabled = false;
+      });
+      row.appendChild(pingBtn);
+      if(conn.custom){
+        var del = document.createElement("button");
+        del.type = "button"; del.className = "conn-del"; del.textContent = "\u00D7";
+        del.setAttribute("aria-label", "Remove " + connectorName(conn));
+        del.addEventListener("click", function(){ removeCustomConnector(conn.id); });
+        row.appendChild(del);
+      }
+      listEl.appendChild(row);
+    });
+  }
+  function openConnectorSheet(){
+    var sheet = $("connectorSheet");
+    if(sheet) sheet.classList.add("open");
+    renderConnectorList();
+  }
+  function closeConnectorSheet(){
+    var sheet = $("connectorSheet");
+    if(sheet) sheet.classList.remove("open");
+  }
+  function addCustomConnector(){
+    var statusEl = $("connectorFormStatus");
+    var url = String(($("connCustomUrl") || {}).value || "").trim();
+    var model = String(($("connCustomModel") || {}).value || "").trim();
+    var name = String(($("connCustomName") || {}).value || "").trim();
+    var key = String(($("connCustomKey") || {}).value || "").trim();
+    if(!url || !model){ if(statusEl) statusEl.textContent = "Base URL and model are required."; return; }
+    if(!/^https?:\/\//i.test(url)){ if(statusEl) statusEl.textContent = "Base URL must start with http:// or https://"; return; }
+    if(!name){ try{ name = new URL(url).hostname; }catch(e){ name = "Custom connector"; } }
+    connectorPref.custom.push({
+      id: "custom-" + Date.now().toString(36), custom: true,
+      name: name, baseUrl: url, defaultModel: model,
+      isLocal: /localhost|127\.0\.0\.1/.test(url), priority: 8, apiKey: key
+    });
+    saveConnectorPref();
+    ["connCustomName","connCustomUrl","connCustomModel","connCustomKey"].forEach(function(id){ var el = $(id); if(el) el.value = ""; });
+    if(statusEl) statusEl.textContent = "Added \u2014 tap it above to use it first.";
+    renderConnectorList();
+  }
+  if(connAutoFallbackEl){
+    connAutoFallbackEl.checked = !!connectorPref.autoFallback;
+    connAutoFallbackEl.addEventListener("change", function(){
+      connectorPref.autoFallback = !!connAutoFallbackEl.checked;
+      saveConnectorPref();
+      refreshConnectorLabels();
+    });
+  }
+  var openConnBtn = $("openConnectorSheetBtn");
+  if(openConnBtn) openConnBtn.addEventListener("click", openConnectorSheet);
+  var connSheetEl = $("connectorSheet");
+  if(connSheetEl) connSheetEl.addEventListener("click", function(e){ if(e.target === connSheetEl) closeConnectorSheet(); });
+  var connCloseBtn = $("connectorSheetClose");
+  if(connCloseBtn) connCloseBtn.addEventListener("click", closeConnectorSheet);
+  var connAdvToggle = $("connCustomAdvToggle"), connKeyRow = $("connCustomKeyRow");
+  if(connAdvToggle && connKeyRow) connAdvToggle.addEventListener("change", function(){ connKeyRow.hidden = !connAdvToggle.checked; });
+  var connAddBtn = $("connCustomAdd");
+  if(connAddBtn) connAddBtn.addEventListener("click", addCustomConnector);
+  refreshConnectorLabels();
+  renderConnectorList();
+
   /* ================= API key inputs ================= */
   function updateEngineStatus(){
     if(nanoPref.on && nanoKnownStatus === "available") engineStatusEl.textContent = "On-device Gemini Nano active (experimental)";
@@ -6028,15 +6357,37 @@
   }
 
   async function fetchAI(messages, signal){
-    if(apiKeys.groq){
-      try{ return await fetchGroq(messages, apiKeys.groq, signal); }
-      catch(e){ if(signal && signal.aborted) throw e; }
+    var plan = buildConnectorPlan();
+    var vision = hasVisionImages(messages);
+    var started = Date.now();
+    var lastErr = null;
+    for(var i = 0; i < plan.length; i++){
+      var step = plan[i];
+      if(signal && signal.aborted) throw lastErr || new Error("aborted");
+      if(step.connector){
+        if(vision) continue;
+        if(Date.now() - started > 30000){
+          var pj = -1;
+          for(var j2 = i + 1; j2 < plan.length; j2++){ if(plan[j2].provider === "pollinations"){ pj = j2; break; } }
+          if(pj > i){ i = pj - 1; continue; }
+        }
+      }
+      try{
+        if(step.provider === "groq") return await fetchGroq(messages, apiKeys.groq, signal);
+        if(step.provider === "gemini") return await fetchGemini(messages, apiKeys.gemini, signal);
+        if(step.provider === "pollinations") return await fetchPollinations(messages, signal);
+        return await fetchConnector(step.connector, messages, signal);
+      }catch(e){
+        if(signal && signal.aborted) throw e;
+        lastErr = e;
+        var next = plan[i + 1];
+        if(step.connector && next){
+          var why = e && e.httpStatus === 429 ? "rate limited" : (e && e.httpStatus ? ("HTTP " + e.httpStatus) : "failed");
+          connectorNotify(connectorName(step.connector) + " " + why + ", switching to " + stepLabel(next) + "\u2026");
+        }
+      }
     }
-    if(apiKeys.gemini){
-      try{ return await fetchGemini(messages, apiKeys.gemini, signal); }
-      catch(e){ if(signal && signal.aborted) throw e; }
-    }
-    return fetchPollinations(messages, signal);
+    throw lastErr || new Error("All engines failed");
   }
 
   /* ================= Generation state / streaming ================= */
