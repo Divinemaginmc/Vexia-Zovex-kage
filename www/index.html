@@ -242,6 +242,7 @@
   .md blockquote{margin:0 0 12px;padding:2px 0 2px 13px;border-left:3px solid rgba(129,140,248,.55);color:var(--muted)}
   .md strong{font-weight:650;color:var(--text)}
   .md a{color:var(--cyan);text-decoration:none}
+  .md img{max-width:100%;height:auto;border-radius:12px}
   .md a:hover{text-decoration:underline}
   .md code{
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
@@ -1504,6 +1505,14 @@
             </div>
             <p class="key-hint">The first model download is large and needs Wi-Fi; AICore owns the model after that. Nano's memory is small (about 4k tokens), so Zovex sends a trimmed recent window — long or image-heavy chats still lean on the online engines.</p>
           </div>
+          <div class="card">
+            <h3>Online image generator <span class="tag">Experimental</span></h3>
+            <p>When you ask Zovex to make an image, it can try a free third-party image service (CVRON, cvron.alwaysdata.net) and show the generated picture in chat. <strong>Privacy:</strong> your image prompt is sent to that service. It is a free hobby-run hub with no reliability guarantee — when it fails, Zovex falls back to making the image locally with HTML as before. Off by default.</p>
+            <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="cvimgToggle"> <span>Use online image generator for image requests</span></label>
+            <p style="margin-top:10px">
+              <span class="engine-live"><span class="status-dot" aria-hidden="true"></span><span id="cvimgStatusText">Not tried yet</span></span>
+            </p>
+          </div>
         </div>
 
         <!-- Section D — Experimental agent (inspired by Mika) -->
@@ -1996,6 +2005,7 @@
       .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
       .replace(/__([^_]+)__/g,"<strong>$1</strong>")
       .replace(/([^*\w])\*([^*\n]+)\*/g,"$1<em>$2</em>")
+      .replace(/!\[([^\]]*)\]\(((?:https?:|data:image\/|blob:)[^)\s]+)\)/g,'<img src="$2" alt="$1" loading="lazy" referrerpolicy="no-referrer">')
       .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   }
   /* ================= Intelligent UI (zui) — streaming generative components ================= */
@@ -4548,6 +4558,102 @@
   }
   refreshNanoStatus();
 
+  /* ================= Online image generator (CVRON experimental) ================= */
+  var CVIMG_PREF_KEY = "vexia_zovex_cvimg_pref";
+  var cvimgPref = loadJSON(CVIMG_PREF_KEY, { on: false });
+  if(!cvimgPref || typeof cvimgPref.on !== "boolean") cvimgPref = { on: false };
+  var cvimgToggleEl = $("cvimgToggle"), cvimgStatusEl = $("cvimgStatusText");
+  var cvimgNoted = false;
+  function saveCvimgPref(){ saveJSON(CVIMG_PREF_KEY, cvimgPref); }
+  function cvimgSetStatus(text){ if(cvimgStatusEl) cvimgStatusEl.textContent = text; }
+  if(cvimgToggleEl){
+    cvimgToggleEl.checked = !!cvimgPref.on;
+    cvimgToggleEl.addEventListener("change", function(){
+      cvimgPref.on = !!cvimgToggleEl.checked;
+      saveCvimgPref();
+      cvimgSetStatus(cvimgPref.on ? "On \u2014 image prompts will try CVRON first" : "Off \u2014 image requests use the engines above / local HTML art");
+    });
+  }
+  function extractCvImgUrl(text){
+    if(!text) return "";
+    var t = String(text);
+    try{
+      var j = JSON.parse(t);
+      var hits = [];
+      (function hunt(o, depth){
+        if(o === null || typeof o === "undefined" || depth > 4) return;
+        if(typeof o === "string"){
+          if(/^https?:\/\//i.test(o) && /\.(png|jpe?g|webp|gif)(\?|$)/i.test(o)) hits.push(o);
+          return;
+        }
+        if(Array.isArray(o)){ o.forEach(function(x){ hunt(x, depth + 1); }); return; }
+        if(typeof o === "object") Object.keys(o).forEach(function(k){ hunt(o[k], depth + 1); });
+      })(j, 0);
+      if(hits.length) return hits[0];
+      var fields = [j && j.url, j && j.image, j && j.result, j && j.output,
+        j && j.data && j.data.url, j && j.data && j.data[0] && j.data[0].url];
+      for(var i = 0; i < fields.length; i++){
+        if(typeof fields[i] === "string" && /^https?:\/\//i.test(fields[i])) return fields[i];
+      }
+    }catch(e){}
+    var m = t.match(/https?:\/\/[^\s"'<>]+\.(?:png|jpe?g|webp|gif)(?:\?[^\s"'<>]*)?/i);
+    return m ? m[0] : "";
+  }
+  function cvimgReply(url, prompt){
+    var alt = String(prompt || "generated image").replace(/[\[\]]/g, "").slice(0, 80);
+    return "Here is the image you asked for \u2014 generated online (experimental CVRON) from your prompt:\n\n![" + alt + "](" + url + ")";
+  }
+  async function fetchCvImg(requestText, signal){
+    var prompt = String(requestText || "").trim();
+    if(!prompt) return null;
+    var endpoints = [
+      "https://cvron.alwaysdata.net/cvronai/flux-dev.php?prompt=",
+      "https://cvron.alwaysdata.net/cvronai/nanobanana2.php?prompt=",
+      "https://cvron.alwaysdata.net/cvronai/multi-gen.php?model=dalle-three&prompt="
+    ];
+    var started = Date.now();
+    for(var ei = 0; ei < endpoints.length; ei++){
+      if(Date.now() - started > 35000) break;
+      var ctl = null, timer = null;
+      try{
+        var useSignal = signal;
+        if(typeof AbortController !== "undefined"){
+          ctl = new AbortController();
+          useSignal = ctl.signal;
+          timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 30000);
+          if(signal){
+            if(signal.aborted) ctl.abort();
+            else if(signal.addEventListener) signal.addEventListener("abort", function(){ try{ ctl.abort(); }catch(e){} }, { once: true });
+          }
+        }
+        var res = await fetch(endpoints[ei] + encodeURIComponent(prompt), useSignal ? { signal: useSignal } : undefined);
+        if(timer) clearTimeout(timer);
+        if(signal && signal.aborted) return null;
+        var ct = "";
+        try{ ct = (res.headers && res.headers.get && res.headers.get("content-type")) || ""; }catch(e){}
+        if(ct.indexOf("image/") === 0){
+          var blob = await res.blob();
+          var objUrl = URL.createObjectURL(blob);
+          cvimgSetStatus("Generated online \u00B7 cvron.alwaysdata.net (experimental)");
+          return cvimgReply(objUrl, prompt);
+        }
+        var txt = await res.text();
+        var imgUrl = extractCvImgUrl(txt);
+        if(imgUrl){
+          cvimgSetStatus("Generated online \u00B7 cvron.alwaysdata.net (experimental)");
+          return cvimgReply(imgUrl, prompt);
+        }
+        cvimgSetStatus("Last try: service answered without an image");
+      }catch(e){
+        if(timer) clearTimeout(timer);
+        if(signal && signal.aborted) return null;
+        cvimgSetStatus("Last try failed: " + String((e && e.message) || e).slice(0, 60));
+      }
+    }
+    if(!cvimgNoted){ cvimgNoted = true; showToast("Online image generator unavailable \u2014 making it with HTML instead"); }
+    return null;
+  }
+
   /* ================= API key inputs ================= */
   function updateEngineStatus(){
     if(nanoPref.on && nanoKnownStatus === "available") engineStatusEl.textContent = "On-device Gemini Nano active (experimental)";
@@ -6029,12 +6135,21 @@
     });
     var messages = [{ role: "system", content: buildSystemPrompt() }].concat(history);
     bumpSkillUsesForChat(chat);
+    var turnHasImages = false;
+    for(var thi = chat.messages.length - 1; thi >= 0; thi--){
+      if(chat.messages[thi].role === "user"){ turnHasImages = msgImages(chat.messages[thi]).length > 0; break; }
+    }
+    var cvronImageUsed = false;
 
     var full = "";
     try{
-      full = await fetchNano(messages);
+      if(cvimgPref.on && imageRequestText && !turnHasImages && !stopRequested){
+        var cvImgText = await fetchCvImg(imageRequestText, abortController ? abortController.signal : undefined);
+        if(cvImgText){ full = cvImgText; cvronImageUsed = true; }
+      }
+      if(!full) full = await fetchNano(messages);
       if(!full && !stopRequested) full = await fetchAI(messages, abortController ? abortController.signal : undefined);
-      if(!stopRequested && imageRequestText && !hasAiHtmlFence(full)){
+      if(!stopRequested && !cvronImageUsed && imageRequestText && !hasAiHtmlFence(full)){
         full = String(full || "").trim() + "\n\nHere is the image, made with HTML:\n\n" + buildLocalAiHtmlImageFence(imageRequestText);
       }
     }catch(err){
