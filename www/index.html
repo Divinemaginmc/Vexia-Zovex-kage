@@ -1570,13 +1570,14 @@
           </div>
 
           <div class="card">
-            <h3>Device self-check <span class="tag">Built</span></h3>
-            <p>Like Mika&rsquo;s compatibility check, Zovex can inspect what this WebView can honestly see: battery, network, screen, storage estimate, timezone and which voice/notification abilities exist here. Nothing leaves the device unless you copy or share the report yourself.</p>
+            <h3>Diagnostics &amp; self-check <span class="tag">Built</span></h3>
+            <p>One tap runs the full health pack: device/WebView facts (battery, network, screen, storage), a real storage write-test, the APK bridge and Gemini Nano status, voice and vision/capture capability probes, key status (saved or not &mdash; never the keys themselves), and a live ping of every keyless connector in parallel. You get a plain verdict with OK / WARN / FAIL counts. Nothing leaves the device unless you copy or share the report yourself.</p>
             <div class="agent-actions">
-              <button class="btn-secondary" id="deviceCheckBtn" type="button">Run self-check</button>
+              <button class="btn-secondary" id="deviceCheckBtn" type="button">Run full diagnostics</button>
               <button class="btn-secondary" id="copyDeviceBtn" type="button">Copy report</button>
+              <button class="btn-secondary" id="shareDeviceBtn" type="button">Share report</button>
             </div>
-            <div class="agent-report" id="deviceReport" role="status">Not run yet. Tap “Run self-check” to compile the on-device report.</div>
+            <div class="agent-report" id="deviceReport" role="status">Not run yet. Tap “Run full diagnostics” — connector pings take a few seconds.</div>
           </div>
 
           <div class="card">
@@ -5031,10 +5032,28 @@
   function agentSetVoiceStatus(msg){ if(voiceStatusEl) voiceStatusEl.textContent = msg; }
   function agentSetReminderStatus(msg){ if(reminderStatusEl) reminderStatusEl.textContent = msg; }
 
-  /* ----- Device self-check ----- */
+  /* ----- Device self-check / full diagnostics pack ----- */
+  var diagRunning = false;
+  function diagRace(promise, ms){
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise(function(res){ setTimeout(function(){ res(null); }, ms); })
+    ]);
+  }
   async function runDeviceSelfCheck(){
-    var lines = ["Zovex device self-check \u2014 " + new Date().toLocaleString()];
+    if(diagRunning) return lastDeviceReport;
+    diagRunning = true;
+    var checkBtn = $("deviceCheckBtn");
+    if(checkBtn) checkBtn.disabled = true;
+    if(deviceReportEl) deviceReportEl.textContent = "Running full diagnostics \u2014 storage, bridge, Nano, voice, vision and every connector\u2026";
+    var lines = ["Zovex diagnostics \u2014 " + new Date().toLocaleString()];
+    var counts = { ok: 0, warn: 0, fail: 0 };
     function line(k, v){ lines.push(k + ": " + (v === null || v === undefined || v === "" ? "n/a" : v)); }
+    function probe(level, k, v){
+      counts[level === "ok" ? "ok" : level === "warn" ? "warn" : "fail"]++;
+      lines.push("[" + level.toUpperCase() + "] " + k + ": " + (v === null || v === undefined || v === "" ? "n/a" : v));
+    }
+    function errText(e){ return String((e && e.message) || e || "unknown").slice(0, 60); }
     line("Online", navigator.onLine ? "yes" : "no");
     try{
       var conn = navigator.connection;
@@ -5066,9 +5085,101 @@
     line("Speech recognition", (window.SpeechRecognition || window.webkitSpeechRecognition) ? "available" : "not available in this WebView");
     line("Notifications", (typeof Notification !== "undefined") ? Notification.permission : "not available");
     line("Secure context", window.isSecureContext ? "yes" : "no");
+
+    lines.push("", "Storage & data");
+    try{
+      var tk = "vexia_zovex_diag_probe";
+      localStorage.setItem(tk, "ok");
+      var got = localStorage.getItem(tk);
+      try{ localStorage.removeItem(tk); }catch(e2){}
+      probe(got === "ok" ? "ok" : "fail", "Storage write test", got === "ok" ? "local storage readable + writable" : "read-back mismatch");
+    }catch(e){ probe("fail", "Storage write test", errText(e)); }
+
+    lines.push("", "APK bridge & on-device AI");
+    var bridge = null;
+    try{ bridge = zovexBridge(); }catch(e){ bridge = null; }
+    if(bridge){
+      probe("ok", "Native bridge (APK)", "present");
+      if(typeof bridge.getVoices === "function"){
+        try{
+          var vdata = await diagRace(bridge.getVoices(), 3000);
+          if(vdata === null) probe("warn", "Phone voices", "voice list timed out");
+          else{
+            var vlist = (vdata && vdata.voices) || [];
+            probe(vlist.length ? "ok" : "warn", "Phone voices", vlist.length ? (vlist.length + " installed \u00B7 " + (vdata.currentEngine || "Android TTS")) : "none reported by Android");
+          }
+        }catch(e){ probe("warn", "Phone voices", "unavailable \u00B7 " + errText(e)); }
+      }else probe("warn", "Phone voices", "bridge exposes no voice list");
+    }else{
+      probe("warn", "Native bridge (APK)", "not reachable in this preview \u2014 phone voice, Nano and file vault need the installed APK");
+    }
+    try{
+      if(typeof refreshNanoStatus === "function") await diagRace(refreshNanoStatus(), 5000);
+      var ns = nanoKnownStatus || "error";
+      if(ns === "available") probe("ok", "Gemini Nano", nanoDescribe(ns));
+      else if(ns === "downloadable") probe("warn", "Gemini Nano", nanoDescribe(ns) + " \u2014 use Download in Settings \u2192 AI Brain");
+      else if(ns === "unavailable") probe("warn", "Gemini Nano", nanoDescribe(ns) + " (this phone, not a Zovex fault)");
+      else probe("warn", "Gemini Nano", nanoDescribe(ns));
+    }catch(e){ probe("warn", "Gemini Nano", "check failed \u00B7 " + errText(e)); }
+
+    lines.push("", "Voice in this WebView");
+    try{
+      if("speechSynthesis" in window){
+        var bvs = (window.speechSynthesis && window.speechSynthesis.getVoices()) || [];
+        probe(bvs.length ? "ok" : "warn", "Browser voices", bvs.length ? (bvs.length + " available") : "none loaded yet (many WebViews rely on phone voice instead)");
+      }else probe("warn", "Browser voices", "speechSynthesis missing \u2014 APK phone voice is the path");
+    }catch(e){ probe("warn", "Browser voices", "unavailable \u00B7 " + errText(e)); }
+
+    lines.push("", "Vision & image capture");
+    var canvas2d = false, pngOk = false;
+    try{
+      var tc = document.createElement("canvas");
+      tc.width = 2; tc.height = 2;
+      var tctx = tc.getContext("2d");
+      canvas2d = !!tctx;
+      if(tctx){ tctx.fillRect(0, 0, 2, 2); pngOk = tc.toDataURL("image/png").indexOf("data:image/png") === 0; }
+    }catch(e){}
+    probe(canvas2d ? "ok" : "fail", "Canvas 2D (image capture)", canvas2d ? "available" : "blocked in this WebView");
+    probe(pngOk ? "ok" : "warn", "PNG export", pngOk ? "works" : "unavailable");
+    probe((typeof FileReader !== "undefined") ? "ok" : "warn", "Image attach reader", (typeof FileReader !== "undefined") ? "available (photo attach works)" : "missing \u2014 photo attach may fail");
+    probe((window.URL && typeof URL.createObjectURL === "function") ? "ok" : "warn", "Object URLs (image making)", (window.URL && typeof URL.createObjectURL === "function") ? "available" : "missing");
+
+    lines.push("", "Chat engines & keys");
+    probe(apiKeys.groq ? "ok" : "warn", "Groq key", apiKeys.groq ? "saved on device" : "not saved \u2014 optional, keyless connectors below need none");
+    probe(apiKeys.gemini ? "ok" : "warn", "Gemini key", apiKeys.gemini ? "saved on device" : "not saved \u2014 optional, keyless connectors below need none");
+    var conns = [];
+    try{ conns = (typeof allConnectors === "function") ? allConnectors() : []; }catch(e){ conns = []; }
+    var onlineCount = 0;
+    if(conns.length){
+      lines.push("Pinging " + conns.length + " connector(s) in parallel\u2026");
+      var results = await Promise.all(conns.map(async function(c){
+        var res = null;
+        try{ res = await pingConnector(c); }catch(e){ res = { ok: false, text: "Failed \u00B7 " + errText(e) }; }
+        try{ connPingState[c.id] = res; }catch(e2){}
+        return { conn: c, res: res };
+      }));
+      try{ if(typeof renderConnectorList === "function") renderConnectorList(); }catch(e){}
+      results.forEach(function(r){
+        if(r.res && r.res.ok){ onlineCount++; probe("ok", connectorName(r.conn), r.res.text); }
+        else probe("warn", connectorName(r.conn), (r.res && r.res.text) || "no reply");
+      });
+    }
+    if(onlineCount > 0) probe("ok", "Reachable chat engines", onlineCount + "/" + conns.length + " keyless connector(s) online");
+    else if(apiKeys.groq || apiKeys.gemini) probe("warn", "Reachable chat engines", "no keyless connector answered \u2014 your saved key is the engine (Pollinations, then the offline brain, are the safety net)");
+    else probe("fail", "Reachable chat engines", "none answered \u2014 check the connection; Zovex will use Pollinations, then its offline brain");
+
+    var verdict = counts.fail === 0
+      ? (counts.warn === 0 ? "healthy \u2014 every probe passed where this device supports it" : "usable \u2014 WARN lines are optional/preview limits, not faults")
+      : "needs attention \u2014 start with the FAIL lines above";
+    lines.splice(1, 0,
+      "Verdict: " + verdict,
+      "Score: " + counts.ok + " OK \u00B7 " + counts.warn + " WARN \u00B7 " + counts.fail + " FAIL",
+      "Privacy: no keys, prompts or chat text in this report \u2014 device/engine status only.");
     lastDeviceReport = lines.join("\n");
     if(deviceReportEl) deviceReportEl.textContent = lastDeviceReport;
-    showToast("Device report ready");
+    if(checkBtn) checkBtn.disabled = false;
+    diagRunning = false;
+    showToast("Diagnostics ready \u00B7 " + counts.ok + " OK \u00B7 " + counts.warn + " WARN" + (counts.fail ? " \u00B7 " + counts.fail + " FAIL" : ""));
     return lastDeviceReport;
   }
 
@@ -5778,11 +5889,15 @@
   }
 
   /* ----- Bind Experimental UI ----- */
-  var deviceCheckBtn = $("deviceCheckBtn"), copyDeviceBtn = $("copyDeviceBtn");
+  var deviceCheckBtn = $("deviceCheckBtn"), copyDeviceBtn = $("copyDeviceBtn"), shareDeviceBtn = $("shareDeviceBtn");
   if(deviceCheckBtn) deviceCheckBtn.addEventListener("click", function(){ runDeviceSelfCheck(); });
   if(copyDeviceBtn) copyDeviceBtn.addEventListener("click", function(){
-    if(!lastDeviceReport){ showToast("Run the self-check first"); return; }
+    if(!lastDeviceReport){ showToast("Run diagnostics first"); return; }
     copyText(lastDeviceReport);
+  });
+  if(shareDeviceBtn) shareDeviceBtn.addEventListener("click", function(){
+    if(!lastDeviceReport){ showToast("Run diagnostics first"); return; }
+    shareText("Zovex diagnostics", lastDeviceReport);
   });
   var speakLastBtn = $("speakLastBtn"), stopSpeakBtn = $("stopSpeakBtn"), voiceInputBtn = $("voiceInputBtn");
   if(speakLastBtn) speakLastBtn.addEventListener("click", function(){
