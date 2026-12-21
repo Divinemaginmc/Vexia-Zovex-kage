@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vexia Zovex Backend</title>
+<style>
+  :root{ color-scheme:dark; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:#000; color:#ededf0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif; padding:20px; }
+  .wrap{ max-width:860px; margin:0 auto; }
+  h1{ font-size:26px; font-style:italic; letter-spacing:.08em; margin:6px 0 2px; text-transform:uppercase;
+      text-shadow:-2px 0 0 rgba(0,235,255,.6),2px 0 0 rgba(255,42,165,.6); }
+  .sub{ color:#9aa3ad; font-size:13px; letter-spacing:.28em; text-transform:uppercase; margin-bottom:18px; }
+  .card{ background:#0b0d10; border:1px solid #1c2126; border-radius:16px; padding:16px 18px; margin:14px 0; }
+  .card h2{ font-size:15px; margin:0 0 8px; letter-spacing:.04em; }
+  .hint{ color:#8b949d; font-size:13px; line-height:1.5; }
+  .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  button{ background:#12222b; color:#7eeeff; border:1px solid #1d4c5e; border-radius:999px; padding:9px 16px; font-size:14px; cursor:pointer; }
+  button:hover{ background:#17303c; }
+  button:disabled{ opacity:.5; cursor:wait; }
+  .dot{ width:10px; height:10px; border-radius:50%; background:#5b636b; display:inline-block; }
+  .dot.on{ background:#2ee57a; box-shadow:0 0 10px rgba(46,229,122,.8); }
+  .dot.bad{ background:#ff5470; box-shadow:0 0 10px rgba(255,84,112,.8); }
+  table{ width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  td,th{ padding:7px 8px; border-bottom:1px solid #171c20; text-align:left; }
+  th{ color:#8b949d; font-weight:600; }
+  .ok{ color:#2ee57a; } .bad{ color:#ff5470; }
+  textarea,input[type=text]{ width:100%; background:#050708; color:#ededf0; border:1px solid #232a30; border-radius:12px; padding:10px 12px; font-size:14px; resize:vertical; }
+  .out{ white-space:pre-wrap; word-break:break-word; background:#050708; border:1px solid #171c20; border-radius:12px; padding:12px; font-size:14px; min-height:44px; margin-top:10px; }
+  img.gen{ max-width:100%; border-radius:12px; margin-top:10px; display:block; }
+  code{ color:#7eeeff; }
+  .mono{ font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vexia Zovex</h1>
+  <div class="sub">Backend dashboard</div>
+
+  <div class="card">
+    <h2>Server</h2>
+    <div class="row">
+      <span id="healthDot" class="dot"></span>
+      <span id="healthText">checking…</span>
+    </div>
+    <p class="hint">Point the Android app at this server: in Zovex → the connector sheet → add a custom connector
+      with URL <code id="apiBase">http://&lt;this-host&gt;:8000/v1</code> and any model (e.g. <code>gpt-4o-mini</code>).
+      The backend then proxies the keyless chain for the phone — no CORS problems.</p>
+  </div>
+
+  <div class="card">
+    <h2>Connectors</h2>
+    <div class="row"><button id="pingBtn" type="button">Ping all connectors</button><span id="pingSummary" class="hint"></span></div>
+    <table>
+      <thead><tr><th>Connector</th><th>Model</th><th>Status</th></tr></thead>
+      <tbody id="connRows"><tr><td colspan="3" class="hint">Not pinged yet.</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Chat tester</h2>
+    <textarea id="chatPrompt" rows="3" placeholder="Ask something…">Say hello in one short sentence.</textarea>
+    <div class="row" style="margin-top:10px"><button id="chatBtn" type="button">Send via backend</button><span id="chatMeta" class="hint"></span></div>
+    <div class="out" id="chatOut">Reply will appear here.</div>
+  </div>
+
+  <div class="card">
+    <h2>Image tester</h2>
+    <input type="text" id="imgPrompt" value="a glowing cyan hexagon over a city skyline at night">
+    <div class="row" style="margin-top:10px"><button id="imgBtn" type="button">Generate (server-side)</button><span id="imgMeta" class="hint"></span></div>
+    <img class="gen" id="imgOut" alt="" hidden>
+    <div class="out mono" id="imgOutText">Image URL will appear here.</div>
+  </div>
+
+  <p class="hint">MCP server: run <code>python mcp_server.py</code> in the backend folder — tools at
+    <code>http://&lt;this-host&gt;:8001/mcp</code>. See <code>backend/README.md</code> for client setup.</p>
+</div>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  $('apiBase').textContent = 'http://' + location.hostname + ':' + (location.port || '8000') + '/v1';
+
+  function setHealth(on, text){
+    var dot = $('healthDot');
+    dot.className = 'dot ' + (on === null ? '' : on ? 'on' : 'bad');
+    $('healthText').textContent = text;
+  }
+  fetch('/api/health').then(function(r){ return r.json(); }).then(function(j){
+    setHealth(j.status === 'ok', 'online · v' + j.version + ' · ' + j.connectors + ' connectors registered');
+  }).catch(function(e){ setHealth(false, 'unreachable — ' + e.message); });
+
+  $('pingBtn').addEventListener('click', function(){
+    var btn = this; btn.disabled = true; $('pingSummary').textContent = 'pinging…';
+    fetch('/api/connectors/ping').then(function(r){ return r.json(); }).then(function(j){
+      $('pingSummary').textContent = j.online + '/' + j.results.length + ' online';
+      var html = j.results.map(function(r){
+        return '<tr><td>' + r.name + '</td><td class="mono">' + (r.id) + '</td>' +
+          '<td class="' + (r.ok ? 'ok' : 'bad') + '">' + r.text + '</td></tr>';
+      }).join('');
+      $('connRows').innerHTML = html;
+    }).catch(function(e){ $('pingSummary').textContent = 'ping failed: ' + e.message; })
+      .then(function(){ btn.disabled = false; });
+  });
+
+  $('chatBtn').addEventListener('click', function(){
+    var btn = this; btn.disabled = true;
+    $('chatOut').textContent = 'thinking…'; $('chatMeta').textContent = '';
+    fetch('/api/chat', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ prompt: $('chatPrompt').value }) })
+      .then(function(r){ return r.json(); }).then(function(j){
+        if(j.text){ $('chatOut').textContent = j.text; $('chatMeta').textContent = 'via ' + j.connectorName + ' · ' + j.model; }
+        else { $('chatOut').textContent = 'Error: ' + (j.error && j.error.message || JSON.stringify(j)); }
+      }).catch(function(e){ $('chatOut').textContent = 'Request failed: ' + e.message; })
+      .then(function(){ btn.disabled = false; });
+  });
+
+  $('imgBtn').addEventListener('click', function(){
+    var btn = this; btn.disabled = true;
+    $('imgOut').hidden = true; $('imgOutText').textContent = 'generating…'; $('imgMeta').textContent = '';
+    var p = encodeURIComponent($('imgPrompt').value);
+    fetch('/api/image?prompt=' + p).then(function(r){ return r.json(); }).then(function(j){
+      var url = j.url || j.dataUrl;
+      if(url){
+        $('imgOut').src = url; $('imgOut').hidden = false;
+        $('imgOutText').textContent = url.slice(0, 160);
+        $('imgMeta').textContent = 'via ' + j.via;
+      } else {
+        $('imgOutText').textContent = 'Error: ' + (j.error && j.error.message || JSON.stringify(j));
+      }
+    }).catch(function(e){ $('imgOutText').textContent = 'Request failed: ' + e.message; })
+      .then(function(){ btn.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>
