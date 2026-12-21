@@ -127,6 +127,35 @@ async def api_chat(body: ChatIn):
     }
 
 
+@app.get("/api/tools")
+async def api_tools():
+    return {"backendTools": core.BACKEND_TOOLS, "skills": core.public_skills()}
+
+
+@app.post("/api/tools/{skill_id}/run")
+async def api_run_skill(skill_id: str, body: ChatIn):
+    skill = core.get_skill(skill_id)
+    if not skill:
+        return _openai_error("unknown skill: " + skill_id, status=404, etype="invalid_request_error")
+    user_input = body.prompt or ""
+    if body.messages:
+        user_input = "\n".join(
+            str(m.get("content", "")) for m in body.messages if isinstance(m, dict))
+    if not user_input.strip():
+        return _openai_error("input is required", status=400, etype="invalid_request_error")
+    try:
+        text, conn, _skill = await core.run_skill(skill_id, user_input)
+    except RuntimeError as e:
+        return _openai_error(str(e))
+    return {
+        "text": text,
+        "connector": conn["id"],
+        "connectorName": conn["name"],
+        "model": conn["defaultModel"],
+        "skill": {"id": skill["id"], "name": skill["name"]},
+    }
+
+
 @app.get("/api/image")
 async def api_image(prompt: str = ""):
     if not prompt.strip():

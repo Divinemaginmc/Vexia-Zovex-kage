@@ -118,6 +118,34 @@ async def vexia_make_image(prompt: str) -> str:
         return _dump({"error": str(e)})
 
 
+@mcp.tool()
+async def vexia_list_tools() -> str:
+    """List backend tools and ECC-inspired skills available to Zovex."""
+    return _dump({
+        "backendTools": core.BACKEND_TOOLS,
+        "skills": core.public_skills(),
+    })
+
+
+@mcp.tool()
+async def vexia_run_skill(skill_id: str, input: str) -> str:
+    """Run an ECC-inspired skill (code-review, security-audit, build-fix, ...)
+    on the given input through the keyless connector chain."""
+    try:
+        text, conn, skill = await core.run_skill(skill_id, input)
+        return _dump({
+            "text": text,
+            "connector": conn["id"],
+            "connectorName": conn["name"],
+            "model": conn["defaultModel"],
+            "skill": {"id": skill["id"], "name": skill["name"]},
+        }, limit=12000)
+    except KeyError as e:
+        return _dump({"error": str(e)})
+    except RuntimeError as e:
+        return _dump({"error": str(e)})
+
+
 if __name__ == "__main__":
     transport = os.environ.get("ZOVEX_MCP_TRANSPORT", "streamable-http")
     mcp.run(transport=transport)

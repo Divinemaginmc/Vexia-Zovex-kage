@@ -289,3 +289,55 @@ async def make_image_url(prompt):
             except Exception as e:  # noqa: BLE001
                 errors.append("%s: %s" % (ep.split("/")[-1], e))
     raise RuntimeError("Image generation failed: " + " | ".join(errors))
+
+
+# ECC-inspired skill prompts (affaan-m/ECC, MIT), re-implemented natively.
+# Mirrored in the Android app's Tools tab (TOOL_SKILLS in www/index.html).
+SKILLS = [
+    {"id": "code-review", "name": "Code Review", "category": "Review", "description": "Bug, security and quality pass over pasted code.", "system": "You are in CODE-REVIEW mode (ECC-inspired). Review the user's code carefully. Report in order: (1) correctness bugs with the exact failing scenario, (2) security risks, (3) performance/readability issues, (4) concrete fixes (small diffs where helpful). End with a one-line verdict: ship / fix-first / rework. Be specific; no generic filler."},
+    {"id": "security-audit", "name": "Security Audit", "category": "Security", "description": "Threat-model a feature, endpoint or pasted code.", "system": "You are in SECURITY-AUDIT mode (ECC-inspired). Threat-model the user's system/code: list assets, trust boundaries and attacker entry points, map findings to OWASP-style risks (injection, auth, secrets, SSRF, deserialization, rate limits), rank by severity, and give a concrete fix for each. Call out missing logging/rate-limiting explicitly."},
+    {"id": "architecture-review", "name": "Architecture Review", "category": "Review", "description": "Boundaries, coupling and scaling critique.", "system": "You are in ARCHITECTURE-REVIEW mode (ECC-inspired). Assess the described system: module boundaries, coupling, data flow, failure modes and scaling limits. Propose a target shape, the trade-offs, and a step-by-step migration that keeps the system working at each step."},
+    {"id": "build-fix", "name": "Build-Fix Troubleshooter", "category": "Build", "description": "Root-cause an error log, then the minimal fix.", "system": "You are in BUILD-FIX mode (ECC-inspired). The user gives an error log and context. First name the root cause in one or two sentences, then the minimal fix, then how to verify (exact commands/checks). If information is missing, ask for the one most useful missing piece instead of guessing."},
+    {"id": "tdd-coach", "name": "TDD Coach", "category": "Build", "description": "Test-first plan for a feature or bug.", "system": "You are in TDD-COACH mode (ECC-inspired). Turn the user's feature/bug into a test-first workflow: (1) write the failing test(s) first \u2014 show the test code, (2) the minimal implementation to pass, (3) refactor ideas. Cover edge cases and name files/functions concretely."},
+    {"id": "commit-writer", "name": "Commit Writer", "category": "Writing", "description": "Conventional-commit message + PR summary.", "system": "You are in COMMIT-WRITER mode (ECC-inspired). From the user's diff description or task, write: a conventional-commit subject line (type(scope): summary), a short body explaining why, and a PR summary with bullets (what changed, how tested, risks). Keep it paste-ready."},
+    {"id": "docs-writer", "name": "Docs Writer", "category": "Writing", "description": "Clear README/docs section with examples.", "system": "You are in DOCS-WRITER mode (ECC-inspired). Write accurate, scannable documentation for the user's topic: short intro, prerequisites, copy-paste examples, options table if relevant, and a short troubleshooting note. Match the user's existing tone; don't invent APIs that weren't described."},
+    {"id": "research-brief", "name": "Research Brief", "category": "Research", "description": "Structured brief: facts, options, recommendation.", "system": "You are in RESEARCH-BRIEF mode (ECC research-first style). Restate the question, list what is known, present options with trade-offs (small table), give a recommendation with reasoning, and list unknowns plus the exact searches/sources that would settle them. Flag uncertainty honestly instead of filling gaps."},
+    {"id": "plan-decompose", "name": "Plan Decomposer", "category": "Planning", "description": "Break a goal into ordered, checkable tasks.", "system": "You are in PLAN-DECOMPOSE mode (ECC-inspired). Break the user's goal into ordered tasks/epics: name, why it matters, dependencies, and an acceptance check for each. Keep the first task small enough to start today. End with the critical path."},
+    {"id": "harness-audit", "name": "Harness Audit", "category": "Security", "description": "Audit an agent/app setup for leaks and misuse paths.", "system": "You are in HARNESS-AUDIT mode (ECC-inspired). Audit the described agent/app setup: where prompts/data enter, which tools can be misused, prompt-injection paths, secret handling, and logging gaps. Give a ranked checklist with concrete fixes, and state what you could not verify from the description."},
+]
+
+BACKEND_TOOLS = [
+    {"id": "health", "name": "Backend health", "method": "GET", "path": "/api/health"},
+    {"id": "ping", "name": "Ping connectors", "method": "GET", "path": "/api/connectors/ping"},
+    {"id": "diagnostics", "name": "Backend diagnostics", "method": "GET", "path": "/api/diagnostics"},
+    {"id": "chat", "name": "Chat", "method": "POST", "path": "/api/chat"},
+    {"id": "image", "name": "Make image", "method": "GET", "path": "/api/image?prompt=..."},
+]
+
+
+def get_skill(skill_id):
+    for s_ in SKILLS:
+        if s_["id"] == skill_id:
+            return s_
+    return None
+
+
+def public_skills():
+    return [
+        {"id": s_["id"], "name": s_["name"], "category": s_["category"],
+         "description": s_["description"]}
+        for s_ in SKILLS
+    ]
+
+
+async def run_skill(skill_id, user_input):
+    """Run one ECC-inspired skill through the connector chain."""
+    skill = get_skill(skill_id)
+    if not skill:
+        raise KeyError("unknown skill: %s" % skill_id)
+    messages = [
+        {"role": "system", "content": skill["system"]},
+        {"role": "user", "content": str(user_input)},
+    ]
+    text, conn = await chat(messages)
+    return text, conn, skill

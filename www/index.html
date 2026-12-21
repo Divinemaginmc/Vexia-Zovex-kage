@@ -561,6 +561,17 @@
   .key-status{font-size:12px;color:var(--cyan);min-height:16px;margin-top:2px}
   .engine-live{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
   .settings-foot{text-align:center;color:#3F3F46;font-size:12px;line-height:1.7;padding:6px 0 0}
+  .tool-mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .tool-skill-row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:9px 12px;border:1px solid #232a30;border-radius:12px;margin-top:8px;cursor:pointer;background:transparent;color:inherit;text-align:left;font:inherit}
+  .tool-skill-row.selected{border-color:rgba(56,189,248,.55);background:rgba(56,189,248,.08)}
+  .tool-skill-name{font-weight:650;font-size:14px}
+  .tool-skill-cat{font-size:11px;color:#8b949d}
+  .tool-out{font-size:13.5px}
+  .tool-out p{margin:0 0 10px}
+  .tool-out p:last-child{margin-bottom:0}
+  .tool-out ul,.tool-out ol{margin:0 0 10px;padding-left:18px}
+  .tool-out strong{font-weight:650;color:#fff}
+  .tool-out code{font-family:ui-monospace,Menlo,Consolas,monospace;background:rgba(125,211,252,.12);padding:1px 5px;border-radius:6px}
   .agent-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
   .agent-report{
     margin-top:14px;background:#0D0D10;border:1px solid var(--line);border-radius:14px;
@@ -1204,6 +1215,75 @@
     </div>
   </div>
 
+  <!-- ===== Tools sheet (backend/MCP tools + ECC-inspired skills) ===== -->
+  <section class="settings-sheet" id="toolsSheet" aria-label="Zovex Tools" aria-hidden="true">
+    <div class="settings-head">
+      <div>
+        <h2>Tools</h2>
+        <div class="sub">Backend &amp; MCP &#8226; ECC-inspired skills &#8226; On-device</div>
+      </div>
+      <button class="close-btn" id="toolsCloseBtn" aria-label="Close tools">&times;</button>
+    </div>
+    <div class="settings-scroll" id="toolsScroll">
+      <div class="settings-content">
+
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title">Zovex Backend (FastAPI)</span>
+            <span class="section-note">Optional &#8226; repo backend/</span>
+          </div>
+          <div class="card">
+            <p>Run the free Python backend on your PC or in Termux (<span class="tool-mono">python app.py</span> in the <span class="tool-mono">backend/</span> folder), then point these tools at it. Health, connector ping and diagnostics run against it directly; the same engine is also exposed as an MCP server for agents.</p>
+            <label class="voice-setting-label" for="backendUrlInput">Backend URL</label>
+            <div class="key-input"><input class="agent-input" id="backendUrlInput" placeholder="http://192.168.1.50:8000" autocomplete="off" spellcheck="false" aria-label="Backend base URL"></div>
+            <div class="agent-actions">
+              <button class="btn-secondary" id="backendUrlSaveBtn" type="button">Save URL</button>
+              <button class="btn-secondary" id="toolHealthBtn" type="button">Backend health</button>
+              <button class="btn-secondary" id="toolPingBtn" type="button">Ping connectors</button>
+              <button class="btn-secondary" id="toolDiagBtn" type="button">Backend diagnostics</button>
+            </div>
+            <p class="key-hint" id="backendStatusText">No backend URL saved yet.</p>
+            <div class="agent-report" id="backendToolOut" role="status">Backend tool results will appear here.</div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title">Skill tools</span>
+            <span class="section-note">ECC-inspired &#8226; via chat chain</span>
+          </div>
+          <div class="card">
+            <p>Curated skill prompts in the spirit of ECC (affaan-m/ECC, MIT) &#8212; its agents, commands and harness patterns re-implemented natively for Zovex. Pick a skill, paste code, an error log or a goal, then run it. Replies come from your normal engine chain (selected connector, saved keys, keyless registry, Pollinations, offline brain).</p>
+            <div id="toolSkillList"></div>
+            <p class="key-hint" id="toolSkillStatus">No skill selected.</p>
+            <label class="voice-setting-label" for="toolInput">Input for the selected skill</label>
+            <textarea class="agent-textarea" id="toolInput" rows="5" placeholder="Paste code, an error log, a diff, or describe the goal&#8230;"></textarea>
+            <div class="agent-actions">
+              <button class="btn-primary" id="toolRunBtn" type="button">Run skill</button>
+            </div>
+            <div class="agent-report tool-out" id="skillOutput" role="status">Skill output will appear here.</div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title">On-device tools</span>
+            <span class="section-note">Already in Zovex</span>
+          </div>
+          <div class="card">
+            <div class="agent-actions">
+              <button class="btn-secondary" id="toolOpenDiagBtn" type="button">Device diagnostics</button>
+              <button class="btn-secondary" id="toolOpenSpaceBtn" type="button">Your space (HTML)</button>
+              <button class="btn-secondary" id="toolOpenSketchBtn" type="button">Sketch</button>
+            </div>
+            <p class="key-hint">Diagnostics opens Settings &#8594; Experimental, where the full self-check pack, voice tools, routines and reminders live.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
   <div class="conn-sheet" id="connectorSheet">
     <div class="conn-panel" role="dialog" aria-modal="true" aria-label="Keyless connectors">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
@@ -1254,6 +1334,10 @@
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1z"/></svg>
           <span>Living Memory Vault</span><span class="drawer-row-chev" aria-hidden="true">›</span>
         </button>
+      <button class="drawer-row" id="toolsBtn" type="button">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        <span>Tools</span><span class="drawer-row-chev" aria-hidden="true">&#8250;</span>
+      </button>
       <button class="drawer-row" id="settingsBtn">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>Zovex Settings</span><span class="drawer-row-chev" aria-hidden="true">›</span>
@@ -3155,6 +3239,157 @@
   var drawerNewChatBtn = $("drawerNewChat"), vaultBtn = $("vaultBtn");
   if(drawerNewChatBtn) drawerNewChatBtn.addEventListener("click", function(){ closeDrawer(); startNewChat(); });
   if(vaultBtn) vaultBtn.addEventListener("click", function(){ closeDrawer(); openSettings(); });
+
+  /* ================= Tools tab (backend + MCP tools, ECC-inspired skills) ================= */
+  var toolsSheetEl = $("toolsSheet");
+  var BACKEND_URL_KEY = "vexia_zovex_backend_url";
+  var backendUrlValue = "";
+  try{ backendUrlValue = localStorage.getItem(BACKEND_URL_KEY) || ""; }catch(e){ backendUrlValue = ""; }
+  function backendUrl(){ return String(backendUrlValue || "").trim().replace(/\/+$/, ""); }
+  function backendSetStatus(t){ var el = $("backendStatusText"); if(el) el.textContent = t; }
+  function refreshBackendLabel(){
+    var inp = $("backendUrlInput");
+    if(inp && document.activeElement !== inp) inp.value = backendUrl();
+    backendSetStatus(backendUrl() ? ("Backend: " + backendUrl()) : "No backend URL saved yet \u2014 run backend/app.py first (see repo backend/README.md).");
+  }
+  function openTools(){
+    refreshBackendLabel();
+    renderToolSkills();
+    if(toolsSheetEl){ toolsSheetEl.classList.add("open"); toolsSheetEl.setAttribute("aria-hidden", "false"); }
+    var sc = $("toolsScroll"); if(sc) sc.scrollTop = 0;
+  }
+  function closeTools(){
+    if(toolsSheetEl){ toolsSheetEl.classList.remove("open"); toolsSheetEl.setAttribute("aria-hidden", "true"); }
+  }
+  var toolsBtn = $("toolsBtn");
+  if(toolsBtn) toolsBtn.addEventListener("click", function(){ closeDrawer(); openTools(); });
+  var toolsCloseBtn = $("toolsCloseBtn");
+  if(toolsCloseBtn) toolsCloseBtn.addEventListener("click", closeTools);
+
+  var saveBackendBtn = $("backendUrlSaveBtn");
+  if(saveBackendBtn) saveBackendBtn.addEventListener("click", function(){
+    var inp = $("backendUrlInput");
+    var v = String((inp && inp.value) || "").trim().replace(/\/+$/, "");
+    if(v && !/^https?:\/\//i.test(v)){ backendSetStatus("That URL needs http:// or https:// \u2014 nothing saved."); showToast("Invalid backend URL"); return; }
+    backendUrlValue = v;
+    try{ if(v) localStorage.setItem(BACKEND_URL_KEY, v); else localStorage.removeItem(BACKEND_URL_KEY); }catch(e){}
+    refreshBackendLabel();
+    showToast(v ? "Backend URL saved" : "Backend URL cleared");
+  });
+
+  function backendOutLine(t){ var el = $("backendToolOut"); if(el) el.textContent = t; }
+  async function backendGet(path){
+    var base = backendUrl();
+    if(!base) throw new Error("No backend URL saved \u2014 add one above (run python app.py in backend/).");
+    var res = await fetchWithTimeout(base + path, {}, 15000, undefined);
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    return await res.json();
+  }
+  async function runBackendTool(kind){
+    backendOutLine("Running\u2026");
+    try{
+      if(kind === "health"){
+        var h = await backendGet("/api/health");
+        backendOutLine("Backend health\nstatus: " + h.status + "\nversion: " + h.version + "\nconnectors: " + h.connectors);
+      }else if(kind === "ping"){
+        var p = await backendGet("/api/connectors/ping");
+        var lines = ["Connector ping \u2014 " + p.online + "/" + ((p.results || []).length) + " online"];
+        (p.results || []).forEach(function(r){ lines.push((r.ok ? "[OK] " : "[FAIL] ") + r.name + ": " + r.text); });
+        backendOutLine(lines.join("\n"));
+      }else if(kind === "diag"){
+        var dg = await backendGet("/api/diagnostics");
+        backendOutLine("Backend diagnostics\nstatus: " + dg.status + "\npython: " + dg.python + "\nplatform: " + dg.platform + "\nserver groq key: " + (dg.server_groq_key ? "set" : "not set") + "\nconnectors online: " + dg.online + "/" + ((dg.connectors || []).length));
+      }
+    }catch(e){
+      backendOutLine("Backend tool failed: " + String((e && e.message) || e) + "\nIs app.py running and the URL right (same Wi-Fi / Termux)?");
+    }
+  }
+  [["toolHealthBtn", "health"], ["toolPingBtn", "ping"], ["toolDiagBtn", "diag"]].forEach(function(pair){
+    var b = $(pair[0]);
+    if(b) b.addEventListener("click", function(){ runBackendTool(pair[1]); });
+  });
+
+  /* ECC-inspired skill prompts, re-implemented natively (ECC: affaan-m/ECC, MIT).
+     Mirrored server-side in backend/core.py SKILLS for /api/tools + MCP. */
+  var TOOL_SKILLS = [
+    { id: "code-review", name: "Code Review", category: "Review", desc: "Bug, security and quality pass over pasted code.", prompt: "You are in CODE-REVIEW mode (ECC-inspired). Review the user's code carefully. Report in order: (1) correctness bugs with the exact failing scenario, (2) security risks, (3) performance/readability issues, (4) concrete fixes (small diffs where helpful). End with a one-line verdict: ship / fix-first / rework. Be specific; no generic filler." },
+    { id: "security-audit", name: "Security Audit", category: "Security", desc: "Threat-model a feature, endpoint or pasted code.", prompt: "You are in SECURITY-AUDIT mode (ECC-inspired). Threat-model the user's system/code: list assets, trust boundaries and attacker entry points, map findings to OWASP-style risks (injection, auth, secrets, SSRF, deserialization, rate limits), rank by severity, and give a concrete fix for each. Call out missing logging/rate-limiting explicitly." },
+    { id: "architecture-review", name: "Architecture Review", category: "Review", desc: "Boundaries, coupling and scaling critique.", prompt: "You are in ARCHITECTURE-REVIEW mode (ECC-inspired). Assess the described system: module boundaries, coupling, data flow, failure modes and scaling limits. Propose a target shape, the trade-offs, and a step-by-step migration that keeps the system working at each step." },
+    { id: "build-fix", name: "Build-Fix Troubleshooter", category: "Build", desc: "Root-cause an error log, then the minimal fix.", prompt: "You are in BUILD-FIX mode (ECC-inspired). The user gives an error log and context. First name the root cause in one or two sentences, then the minimal fix, then how to verify (exact commands/checks). If information is missing, ask for the one most useful missing piece instead of guessing." },
+    { id: "tdd-coach", name: "TDD Coach", category: "Build", desc: "Test-first plan for a feature or bug.", prompt: "You are in TDD-COACH mode (ECC-inspired). Turn the user's feature/bug into a test-first workflow: (1) write the failing test(s) first \u2014 show the test code, (2) the minimal implementation to pass, (3) refactor ideas. Cover edge cases and name files/functions concretely." },
+    { id: "commit-writer", name: "Commit Writer", category: "Writing", desc: "Conventional-commit message + PR summary.", prompt: "You are in COMMIT-WRITER mode (ECC-inspired). From the user's diff description or task, write: a conventional-commit subject line (type(scope): summary), a short body explaining why, and a PR summary with bullets (what changed, how tested, risks). Keep it paste-ready." },
+    { id: "docs-writer", name: "Docs Writer", category: "Writing", desc: "Clear README/docs section with examples.", prompt: "You are in DOCS-WRITER mode (ECC-inspired). Write accurate, scannable documentation for the user's topic: short intro, prerequisites, copy-paste examples, options table if relevant, and a short troubleshooting note. Match the user's existing tone; don't invent APIs that weren't described." },
+    { id: "research-brief", name: "Research Brief", category: "Research", desc: "Structured brief: facts, options, recommendation.", prompt: "You are in RESEARCH-BRIEF mode (ECC research-first style). Restate the question, list what is known, present options with trade-offs (small table), give a recommendation with reasoning, and list unknowns plus the exact searches/sources that would settle them. Flag uncertainty honestly instead of filling gaps." },
+    { id: "plan-decompose", name: "Plan Decomposer", category: "Planning", desc: "Break a goal into ordered, checkable tasks.", prompt: "You are in PLAN-DECOMPOSE mode (ECC-inspired). Break the user's goal into ordered tasks/epics: name, why it matters, dependencies, and an acceptance check for each. Keep the first task small enough to start today. End with the critical path." },
+    { id: "harness-audit", name: "Harness Audit", category: "Security", desc: "Audit an agent/app setup for leaks and misuse paths.", prompt: "You are in HARNESS-AUDIT mode (ECC-inspired). Audit the described agent/app setup: where prompts/data enter, which tools can be misused, prompt-injection paths, secret handling, and logging gaps. Give a ranked checklist with concrete fixes, and state what you could not verify from the description." }
+  ];
+  var activeToolSkillId = "";
+  function toolSkillById(id){ for(var i = 0; i < TOOL_SKILLS.length; i++) if(TOOL_SKILLS[i].id === id) return TOOL_SKILLS[i]; return null; }
+  function renderToolSkills(){
+    var list = $("toolSkillList");
+    if(!list) return;
+    if(!toolSkillById(activeToolSkillId)) activeToolSkillId = TOOL_SKILLS[0].id;
+    list.innerHTML = "";
+    TOOL_SKILLS.forEach(function(s){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tool-skill-row" + (activeToolSkillId === s.id ? " selected" : "");
+      btn.setAttribute("data-tool-skill", s.id);
+      var left = document.createElement("span");
+      var nm = document.createElement("span"); nm.className = "tool-skill-name"; nm.textContent = s.name;
+      var cat = document.createElement("span"); cat.className = "tool-skill-cat"; cat.textContent = " \u00B7 " + s.category;
+      left.appendChild(nm); left.appendChild(cat);
+      var go = document.createElement("span"); go.className = "tool-skill-cat"; go.textContent = "Run \u203A";
+      btn.appendChild(left); btn.appendChild(go);
+      btn.addEventListener("click", function(){
+        activeToolSkillId = s.id;
+        renderToolSkills();
+        var inp = $("toolInput"); if(inp) inp.focus();
+      });
+      list.appendChild(btn);
+    });
+    var cur = toolSkillById(activeToolSkillId);
+    var st = $("toolSkillStatus");
+    if(st && cur) st.textContent = "Ready: " + cur.name + " \u2014 " + cur.desc;
+  }
+  async function runToolSkill(){
+    var skill = toolSkillById(activeToolSkillId) || TOOL_SKILLS[0];
+    var inp = $("toolInput");
+    var text = String((inp && inp.value) || "").trim();
+    var out = $("skillOutput");
+    if(!text){ showToast("Paste code, an error or a goal first"); if(inp) inp.focus(); return; }
+    var runBtn = $("toolRunBtn");
+    if(runBtn) runBtn.disabled = true;
+    if(out) out.textContent = "Running " + skill.name + "\u2026";
+    try{
+      var messages = [
+        { role: "system", content: buildSystemPrompt() + "\n\nTOOL SKILL \u2014 " + skill.name + " (" + skill.id + ", ECC-inspired Zovex-native skill):\n" + skill.prompt },
+        { role: "user", content: text }
+      ];
+      var full = await fetchAI(messages, undefined);
+      if(out && full) setMarkdown(out, String(full));
+      else if(out) out.textContent = "The skill returned nothing \u2014 try again.";
+    }catch(e){
+      if(out) out.textContent = "No engine answered (" + String((e && e.message) || e) + "). Check Settings \u2192 Keyless connectors for a reachable engine, then run again.";
+    }
+    if(runBtn) runBtn.disabled = false;
+  }
+  var toolRunBtn = $("toolRunBtn");
+  if(toolRunBtn) toolRunBtn.addEventListener("click", function(){ runToolSkill(); });
+
+  var toolDiagBtn = $("toolOpenDiagBtn");
+  if(toolDiagBtn) toolDiagBtn.addEventListener("click", function(){
+    closeTools(); openSettings();
+    setTimeout(function(){
+      var sec = $("experimentalSection");
+      if(sec && sec.scrollIntoView) sec.scrollIntoView();
+    }, 450);
+  });
+  var toolSpaceBtn = $("toolOpenSpaceBtn");
+  if(toolSpaceBtn) toolSpaceBtn.addEventListener("click", function(){ closeTools(); openMySpace("html"); });
+  var toolSketchBtn = $("toolOpenSketchBtn");
+  if(toolSketchBtn) toolSketchBtn.addEventListener("click", function(){ closeTools(); openMySpace("sketch"); });
+
   $("pillBtn").addEventListener("click", openSettings);
   $("settingsCloseBtn").addEventListener("click", closeSettings);
 
@@ -6987,6 +7222,7 @@
     if(e.key !== "Escape") return;
     if(pinOverlay.classList.contains("open")) closePin();
     else if(settingsSheet.classList.contains("open")) closeSettings();
+    else if(toolsSheetEl && toolsSheetEl.classList.contains("open")) closeTools();
     else if(drawerEl.classList.contains("open")) closeDrawer();
     else closePlusPopover();
   });

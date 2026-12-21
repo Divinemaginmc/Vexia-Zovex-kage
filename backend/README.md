@@ -49,6 +49,11 @@ Or run it on a PC/Raspberry Pi on the same Wi-Fi and use that machine's LAN IP
 
 ## Connect the Android app
 
+The app also has a **Tools tab** (drawer → Tools): save this backend's URL
+there to ping/diagnose the server from the phone, and run the ECC-inspired
+skills from the same sheet. Skills also run through the app's normal chat
+chain when no backend is configured.
+
 1. Start the backend (`python app.py`).
 2. In Zovex: **Settings → Keyless connectors → Connectors…**
 3. Under **Add your own connector**: URL `http://<host>:8000/v1`, model
@@ -69,13 +74,18 @@ proxies SSE). If the backend is down, the app's normal fallthrough takes over.
 | `GET /api/diagnostics` | Health + ping + server facts (no secrets) |
 | `POST /api/chat` | `{prompt}` or `{messages}` → `{text, connector}` |
 | `GET /api/image?prompt=…` | Server-side image attempt → `{url}` or `{dataUrl}` |
+| `GET /api/tools` | Backend tools + ECC-inspired skills registry |
+| `POST /api/tools/{skill_id}/run` | Run a skill on `{input}` → `{text, skill, connector}` |
 | `POST /v1/chat/completions` | OpenAI-compatible, stream + non-stream |
 | `GET /v1/models` | Model list (the registry's default models) |
 
 ## MCP server
 
 Tools: `vexia_health`, `vexia_list_connectors`, `vexia_ping_connectors`,
-`vexia_diagnose`, `vexia_chat(prompt, system="")`, `vexia_make_image(prompt)`.
+`vexia_diagnose`, `vexia_chat(prompt, system="")`, `vexia_make_image(prompt)`,
+`vexia_list_tools`, `vexia_run_skill(skill_id, input)` (ECC-inspired skills:
+code-review, security-audit, architecture-review, build-fix, tdd-coach,
+commit-writer, docs-writer, research-brief, plan-decompose, harness-audit).
 
 Claude Desktop / generic MCP client config (streamable HTTP):
 

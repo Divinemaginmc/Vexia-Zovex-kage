@@ -23,7 +23,12 @@ def ok(cond, label):
 
 
 # --- fake upstreams -------------------------------------------------------
+LAST_MESSAGES = []
+
+
 async def fake_call_connector(conn, messages, timeout=None, extra=None):
+    LAST_MESSAGES.clear()
+    LAST_MESSAGES.extend(messages or [])
     if conn["id"] == "g4f-auto":
         raise RuntimeError("G4F Auto Router HTTP 429")
     if conn["id"] == "g4f-pollinations":
@@ -123,7 +128,8 @@ async def mcp_checks():
     tools = await mcp_server.mcp.list_tools()
     names = {t.name for t in tools}
     ok({"vexia_health", "vexia_list_connectors", "vexia_ping_connectors",
-        "vexia_diagnose", "vexia_chat", "vexia_make_image"} <= names,
+        "vexia_diagnose", "vexia_chat", "vexia_make_image",
+        "vexia_list_tools", "vexia_run_skill"} <= names,
        "MCP tools registered: %s" % sorted(names))
     out = await mcp_server.vexia_chat("hello")
     ok("Hello from the backend." in out and "g4f-pollinations" in out, "MCP vexia_chat falls through")
@@ -132,6 +138,40 @@ async def mcp_checks():
 
 
 asyncio.run(mcp_checks())
+
+# --- tools registry + skill runs -------------------------------------------
+r = client.get("/api/tools")
+j = r.json()
+ok(r.status_code == 200, "GET /api/tools")
+ok(any(t["id"] == "ping" for t in j["backendTools"]), "tools list includes backend ping")
+ok(any(s_["id"] == "code-review" for s_ in j["skills"]), "tools list includes code-review skill")
+ok(len(j["skills"]) >= 10, "at least 10 ECC-inspired skills")
+
+r = client.post("/api/tools/code-review/run", json={"prompt": "def f(): pass"})
+j = r.json()
+ok(r.status_code == 200 and j["text"] == "Hello from the backend.", "skill run answers")
+ok(j["skill"]["id"] == "code-review", "skill run echoes skill id")
+ok(LAST_MESSAGES and "CODE-REVIEW mode" in str(LAST_MESSAGES[0].get("content", "")),
+   "skill system prompt reaches the engine")
+ok(LAST_MESSAGES and LAST_MESSAGES[-1].get("content") == "def f(): pass", "skill user input forwarded")
+
+r = client.post("/api/tools/nope/run", json={"prompt": "x"})
+ok(r.status_code == 404, "unknown skill is 404")
+
+r = client.post("/api/tools/build-fix/run", json={"prompt": "  "})
+ok(r.status_code == 400, "empty skill input is 400")
+
+
+async def mcp_tool_checks():
+    out = await mcp_server.vexia_list_tools()
+    ok("code-review" in out and "backendTools" in out, "MCP vexia_list_tools")
+    out = await mcp_server.vexia_run_skill("build-fix", "TypeError: boom")
+    ok("Hello from the backend." in out and '"build-fix"' in out, "MCP vexia_run_skill")
+    out = await mcp_server.vexia_run_skill("nope", "x")
+    ok("error" in out, "MCP vexia_run_skill unknown skill errors cleanly")
+
+
+asyncio.run(mcp_tool_checks())
 
 print("BACKEND TESTS PASSED" if okAll else "BACKEND TESTS FAILED")
 sys.exit(0 if okAll else 1)
