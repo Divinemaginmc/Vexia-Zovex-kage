@@ -865,9 +865,9 @@
     "  float maxRes = max(u_res.x, u_res.y);",
     "  float fill = clamp((maxRes / minRes) / 1.9, 1.0, 1.4);",
     "  vec2 uv = ((gl_FragCoord.xy - 0.5 * u_res) / minRes) / fill;",
-    "  float shakeQ = (u_prog - u_slam) * 14.0;",
+    "  float shakeQ = (u_prog - u_slam) * 24.0;",
     "  float shakeEnv = exp(-shakeQ * shakeQ);",
-    "  uv += vec2(sin(u_time * 95.0), cos(u_time * 112.0)) * 0.022 * shakeEnv;",
+    "  uv += vec2(sin(u_time * 34.0), cos(u_time * 41.0)) * 0.013 * shakeEnv;",
     "  float fadeIn = smoothstep(0.0, 0.10, u_prog);",
     "  float fadeOut = 1.0 - smoothstep(0.86, 1.0, u_prog);",
     "  float r = length(uv);",
@@ -876,8 +876,8 @@
     "  vec2 cellP = uv * 16.0 + vec2(u_time * 0.22, -u_time * 0.14);",
     "  float sparkH = hash(floor(cellP));",
     "  float sparkD = length(fract(cellP) - 0.5);",
-    "  float spark = step(0.992, sparkH) * (1.0 - smoothstep(0.0, 0.42, sparkD)) * (0.35 + 0.65 * (0.5 + 0.5 * sin(u_time * 3.0 + sparkH * 80.0)));",
-    "  col += vec3(0.65, 0.9, 1.0) * spark * (1.0 - smoothstep(0.3, 1.2, r)) * fadeIn * 0.35;",
+    "  float spark = smoothstep(0.986, 0.995, sparkH) * (1.0 - smoothstep(0.0, 0.42, sparkD)) * (0.35 + 0.65 * (0.5 + 0.5 * sin(u_time * 2.2 + sparkH * 80.0)));",
+    "  col += vec3(0.65, 0.9, 1.0) * spark * (1.0 - smoothstep(0.3, 1.2, r)) * fadeIn * 0.28;",
     "  float streakSeed = floor(ang * 48.0);",
     "  float streakRnd = hash(vec2(streakSeed, 1.9));",
     "  float warp = smoothstep(0.05, 0.45, u_prog) * (1.0 - smoothstep(0.55, 0.95, u_prog));",
@@ -1111,7 +1111,7 @@
   function frame(now){
     rafId = null;
     if(dismissed) return;
-    var total = (now - startTime) * 0.001;
+    var total = Math.max(0, (now - startTime) * 0.001);
     var prog = total / DURATION;
     if(prog > LOCK && prog < 0.86) reticle.classList.add("boot-lock");
     if(prog > SLAM && !slammed && prog < 0.86){
@@ -8209,7 +8209,7 @@
     canvas.width = res; canvas.height = res;
     var ctx = null;
     try{
-      ctx = canvas.getContext("webgl", { alpha: true, antialias: true, depth: false, stencil: false, preserveDrawingBuffer: false, premultiplyAlpha: true })
+      ctx = canvas.getContext("webgl", { alpha: true, antialias: true, depth: false, stencil: false, preserveDrawingBuffer: true, premultiplyAlpha: true })
          || canvas.getContext("experimental-webgl");
     }catch(e){}
     if(!ctx) return null;
@@ -8508,7 +8508,7 @@
     fluidTime += dt * fluidSpeed;
     orbRippleAge += dt;
     orbStepPhysics(dt);
-    if(drawFluidSprite(fluidTime, fluidSpeed)) paintAllEmblems();
+    try{ if(drawFluidSprite(fluidTime, fluidSpeed)) paintAllEmblems(); }catch(e){}
     fluidRAF = requestAnimationFrame(fluidFrame);
   }
   function startFluid(){
