@@ -117,7 +117,7 @@
     0%,100%{transform:scale(1);opacity:.82}
     50%{transform:scale(1.07);opacity:1}
   }
-  body.thinking .orb{animation-duration:1.4s}
+  body.thinking .orb{animation-duration:2.6s}
   .orb{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;will-change:transform}
   .orb.orb-dragging{cursor:grabbing}
   .orb.orb-live{animation:none}
@@ -167,7 +167,7 @@
     background:radial-gradient(circle at 36% 32%,rgba(125,230,255,.95),rgba(56,189,248,.5) 45%,rgba(129,140,248,.45) 72%,rgba(129,140,248,.05));
     box-shadow:0 0 12px rgba(56,189,248,.35);
   }
-  .msg.streaming .ai-avatar,.msg.thinking .ai-avatar{animation:breathe 1.3s ease-in-out infinite}
+  .msg.streaming .ai-avatar,.msg.thinking .ai-avatar{animation:breathe 2.4s ease-in-out infinite}
   .ai-body{flex:1 1 auto;min-width:0;padding-top:3px}
   /* ---------- Intelligent UI (zui) ---------- */
   .zui{margin:12px 0;display:flex;flex-direction:column;gap:10px}
@@ -275,10 +275,10 @@
   }
   .copy-btn:active{color:var(--text);border-color:var(--line-strong);background:rgba(255,255,255,.06)}
   .thinking-dots{display:inline-flex;gap:5px;margin-left:10px;vertical-align:middle}
-  .thinking-dots i{width:6px;height:6px;border-radius:50%;background:var(--cyan);animation:tdots 1.2s ease-in-out infinite}
-  .thinking-dots i:nth-child(2){animation-delay:.15s;background:var(--violet)}
-  .thinking-dots i:nth-child(3){animation-delay:.3s}
-  @keyframes tdots{0%,100%{opacity:.3;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+  .thinking-dots i{width:6px;height:6px;border-radius:50%;background:var(--cyan);animation:tdots 2.2s ease-in-out infinite}
+  .thinking-dots i:nth-child(2){animation-delay:.25s;background:var(--violet)}
+  .thinking-dots i:nth-child(3){animation-delay:.5s}
+  @keyframes tdots{0%,100%{opacity:.45}50%{opacity:1}}
   .thinking-label{color:var(--muted);font-size:14px}
 
   /* ---------- Input dock ---------- */
@@ -8522,7 +8522,27 @@
   document.addEventListener("visibilitychange", function(){
     if(document.hidden) stopFluid(); else startFluid();
   });
-  if((fluidGL || fluidCtx2) && drawFluidSprite(fluidTime, 1)){
+  function fluidSpriteLooksBroken(){
+    /* Some GPUs/WebViews compile the fluid shader but only ever produce
+       its faint glow fallback (or nothing), leaving the icon a flat
+       blue-ish disc. Sample the sprite center: a healthy orb is fully
+       opaque there; glow-only peaks far below. */
+    if(!fluidGL) return false;
+    try{
+      var c = document.createElement("canvas"); c.width = 32; c.height = 32;
+      var x = c.getContext("2d"); if(!x) return false;
+      x.drawImage(fluidGL.canvas, 0, 0, 32, 32);
+      var d = x.getImageData(10, 10, 12, 12).data, maxA = 0, i;
+      for(i = 3; i < d.length; i += 4){ if(d[i] > maxA) maxA = d[i]; }
+      return maxA < 200;
+    }catch(e){ return false; }
+  }
+  var fluidBooted = !!((fluidGL || fluidCtx2) && drawFluidSprite(fluidTime, 1));
+  if(fluidBooted && fluidGL && fluidCtx2 && fluidSpriteLooksBroken()){
+    fluidGL = null;
+    drawFluidSprite(fluidTime, 1);
+  }
+  if(fluidBooted){
     document.documentElement.classList.add("fluid-ready");
     paintAllEmblems();
     startFluid();
