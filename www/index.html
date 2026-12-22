@@ -1396,6 +1396,29 @@
     </div>
   </section>
 
+  <!-- ===== Jevibe Space sheet (embedded HF Space, lazy-loaded) ===== -->
+  <section class="settings-sheet" id="jevibeSpaceSheet" aria-label="Jevibe Space" aria-hidden="true">
+    <div class="settings-head">
+      <div>
+        <h2>Jevibe Space</h2>
+        <div class="sub">my-mini-llm &#8226; Hugging Face ZeroGPU</div>
+      </div>
+      <button class="close-btn" id="jevibeSpaceCloseBtn" aria-label="Close Jevibe Space">&times;</button>
+    </div>
+    <div class="settings-scroll" id="jevibeSpaceScroll">
+      <div class="settings-content">
+        <div class="card">
+          <p id="jevibeEmbedNote" role="status">Loading is lazy &#8212; the Space loads when you open this sheet. If embedding is blocked or it stays blank, use the button below.</p>
+          <div class="agent-actions" style="margin-top:10px">
+            <button class="btn-primary" type="button" id="jevibeOpenExternalBtn">Open externally</button>
+          </div>
+          <iframe id="jevibeSpaceFrame" title="Jevibe my-mini-llm Space" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-modals" referrerpolicy="no-referrer" style="width:100%;height:min(72vh,760px);border:1px solid #232a30;border-radius:14px;margin-top:14px;background:#0b0d10"></iframe>
+          <p class="key-hint">This embedded view is just the public Space page. Your chat engine wiring in Settings is separate and keeps working either way.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <div class="conn-sheet" id="connectorSheet">
     <div class="conn-panel" role="dialog" aria-modal="true" aria-label="Keyless connectors">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
@@ -1775,6 +1798,9 @@
             <p style="margin-top:10px">
               <span class="engine-live"><span class="status-dot" aria-hidden="true"></span><span id="jevibeStatusText">Off</span></span>
             </p>
+            <div class="agent-actions" style="margin-top:10px">
+              <button class="btn-secondary" type="button" id="openJevibeSpaceBtn">Open Jevibe Space tab&#8230;</button>
+            </div>
             <div class="key-label-row" style="margin-top:12px"><span class="key-label">Space endpoint (override)</span></div>
             <div class="key-input"><input id="jevibeUrlInput" placeholder="https://jevibe-my-mini-llm.hf.space (default)" autocomplete="off" spellcheck="false" aria-label="Jevibe Space endpoint override"></div>
             <div class="key-label-row" style="margin-top:10px"><span class="key-label">Hugging Face token (optional, private Spaces)</span></div>
@@ -5673,6 +5699,51 @@
   }
   jevibeSetStatus(jevibeIdleStatus());
 
+  /* ----- Jevibe Space tab (embedded, lazy) ----- */
+  var jevibeSpaceSheetEl = $("jevibeSpaceSheet");
+  var jevibeSpaceFrameEl = $("jevibeSpaceFrame");
+  var jevibeSpaceProbeTimer = null;
+  function jevibeSpaceNote(t){ var el = $("jevibeEmbedNote"); if(el) el.textContent = t; }
+  function jevibeProbeFrame(){
+    if(!jevibeSpaceFrameEl) return;
+    try{
+      var doc = jevibeSpaceFrameEl.contentDocument;
+      if(doc && doc.body && doc.body.children.length === 0){
+        jevibeSpaceNote("The Space looks blocked from embedding here (blank frame), or it is still waking up. Open it externally instead:");
+        return;
+      }
+      jevibeSpaceNote("Space loaded below. If it misbehaves, open it externally:");
+    }catch(e){
+      jevibeSpaceNote("Space loaded below. If it misbehaves, open it externally:");
+    }
+  }
+  function openJevibeSpace(){
+    if(jevibeSpaceFrameEl && !jevibeSpaceFrameEl.getAttribute("src")){
+      jevibeSpaceFrameEl.setAttribute("src", jevibeBaseUrl());
+      jevibeSpaceNote("Loading the Space\u2026 give it a few seconds (ZeroGPU can be asleep). If it stays blank, open it externally:");
+      if(jevibeSpaceProbeTimer) clearTimeout(jevibeSpaceProbeTimer);
+      jevibeSpaceProbeTimer = setTimeout(jevibeProbeFrame, 12000);
+    }
+    if(jevibeSpaceSheetEl){ jevibeSpaceSheetEl.classList.add("open"); jevibeSpaceSheetEl.setAttribute("aria-hidden", "false"); }
+    var sc = $("jevibeSpaceScroll"); if(sc) sc.scrollTop = 0;
+  }
+  function closeJevibeSpace(){
+    if(jevibeSpaceSheetEl){ jevibeSpaceSheetEl.classList.remove("open"); jevibeSpaceSheetEl.setAttribute("aria-hidden", "true"); }
+  }
+  var openJevibeSpaceBtn = $("openJevibeSpaceBtn");
+  if(openJevibeSpaceBtn) openJevibeSpaceBtn.addEventListener("click", openJevibeSpace);
+  var jevibeSpaceCloseBtn = $("jevibeSpaceCloseBtn");
+  if(jevibeSpaceCloseBtn) jevibeSpaceCloseBtn.addEventListener("click", closeJevibeSpace);
+  var jevibeOpenExternalBtn = $("jevibeOpenExternalBtn");
+  if(jevibeOpenExternalBtn) jevibeOpenExternalBtn.addEventListener("click", function(){
+    try{ window.open("https://huggingface.co/spaces/Jevibe/my-mini-llm", "_blank"); }catch(e){}
+  });
+  if(jevibeSpaceFrameEl){
+    jevibeSpaceFrameEl.addEventListener("load", function(){
+      setTimeout(jevibeProbeFrame, 700);
+    });
+  }
+
   /* ================= Keyless connector layer (experimental) ================= */
   var CONNECTORS_KEY = "vexia_zovex_connectors";
   var KEYLESS_REGISTRY = [
@@ -7962,6 +8033,7 @@
     else if(settingsSheet.classList.contains("open")) closeSettings();
     else if(toolsSheetEl && toolsSheetEl.classList.contains("open")) closeTools();
     else if(studySheetEl && studySheetEl.classList.contains("open")) closeStudy();
+    else if(jevibeSpaceSheetEl && jevibeSpaceSheetEl.classList.contains("open")) closeJevibeSpace();
     else if(drawerEl.classList.contains("open")) closeDrawer();
     else closePlusPopover();
   });
