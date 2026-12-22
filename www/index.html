@@ -1768,6 +1768,23 @@
             </div>
             <p class="key-hint">Selected: <span id="connectorSelectedLabel">none (auto chain)</span>. Each try waits up to 12s for a connection before switching.</p>
           </div>
+          <div class="card">
+            <h3>Jevibe mini-LLM <span class="tag">Experimental</span></h3>
+            <p>Optional extra engine: <strong>Jevibe/my-mini-llm</strong> (Qwen2.5-7B-Instruct, hosted on Hugging Face ZeroGPU) speaks Gradio streaming. When enabled it is tried after your saved Groq/Gemini keys and before the keyless registry; if the Space is asleep, busy (429) or errors, Zovex automatically falls back down the chain — Pollinations is still the last resort. <strong>Privacy:</strong> prompts and history go to that public Space. Off by default.</p>
+            <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="jevibeToggle"> <span>Use Jevibe/my-mini-llm when available</span></label>
+            <p style="margin-top:10px">
+              <span class="engine-live"><span class="status-dot" aria-hidden="true"></span><span id="jevibeStatusText">Off</span></span>
+            </p>
+            <div class="key-label-row" style="margin-top:12px"><span class="key-label">Space endpoint (override)</span></div>
+            <div class="key-input"><input id="jevibeUrlInput" placeholder="https://jevibe-my-mini-llm.hf.space (default)" autocomplete="off" spellcheck="false" aria-label="Jevibe Space endpoint override"></div>
+            <div class="key-label-row" style="margin-top:10px"><span class="key-label">Hugging Face token (optional, private Spaces)</span></div>
+            <div class="key-input"><input type="password" id="jevibeTokenInput" placeholder="hf_&#8230; (blank = none)" autocomplete="off" spellcheck="false" aria-label="Hugging Face token"></div>
+            <label class="voice-setting-label" for="jevibeTempRange">Temperature &#8212; <span id="jevibeTempValue">0.7</span></label>
+            <input type="range" id="jevibeTempRange" min="0" max="1.5" step="0.1" value="0.7" style="width:100%" aria-label="Jevibe temperature">
+            <label class="voice-setting-label" for="jevibeMaxRange">Max new tokens &#8212; <span id="jevibeMaxValue">256</span></label>
+            <input type="range" id="jevibeMaxRange" min="64" max="1024" step="64" value="256" style="width:100%" aria-label="Jevibe max new tokens">
+            <p class="key-hint">Temperature and max tokens apply to Jevibe calls. ZeroGPU Spaces queue and sleep: give a cold start up to a minute before Zovex falls back.</p>
+          </div>
         </div>
 
         <!-- Section D — Experimental agent (inspired by Mika) -->
@@ -3486,7 +3503,7 @@
         { role: "system", content: buildSystemPrompt() + "\n\nTOOL SKILL \u2014 " + skill.name + " (" + skill.id + ", ECC-inspired Zovex-native skill):\n" + skill.prompt },
         { role: "user", content: text }
       ];
-      var full = await fetchAI(messages, undefined);
+      var full = await fetchAI(messages, undefined, function(partial){ if(out) setMarkdown(out, String(partial)); });
       if(out && full) setMarkdown(out, String(full));
       else if(out) out.textContent = "The skill returned nothing \u2014 try again.";
     }catch(e){
@@ -3883,7 +3900,7 @@
         { role: "system", content: buildSystemPrompt() + "\n\nSTUDY COACH \u2014 " + mode.name + ":\n" + mode.prompt },
         { role: "user", content: text }
       ];
-      var full = await fetchAI(messages, undefined);
+      var full = await fetchAI(messages, undefined, function(partial){ if(out) setMarkdown(out, String(partial)); });
       if(out && full) setMarkdown(out, String(full));
       else if(out) out.textContent = "The coach returned nothing \u2014 try again.";
     }catch(e){
@@ -5448,6 +5465,214 @@
     return null;
   }
 
+  /* ================= Jevibe/my-mini-llm (HF ZeroGPU, experimental) ================= */
+  var JEVIBE_PREF_KEY = "vexia_zovex_jevibe_pref";
+  var JEVIBE_DEFAULT_URL = "https://jevibe-my-mini-llm.hf.space";
+  var jevibePref = loadJSON(JEVIBE_PREF_KEY, { on: false, url: "", token: "", temp: 0.7, maxTokens: 256 });
+  if(!jevibePref || typeof jevibePref !== "object") jevibePref = { on: false, url: "", token: "", temp: 0.7, maxTokens: 256 };
+  jevibePref.on = !!jevibePref.on;
+  if(typeof jevibePref.url !== "string") jevibePref.url = "";
+  if(typeof jevibePref.token !== "string") jevibePref.token = "";
+  jevibePref.temp = (typeof jevibePref.temp === "number" && Number.isFinite(jevibePref.temp)) ? Math.min(1.5, Math.max(0, jevibePref.temp)) : 0.7;
+  jevibePref.maxTokens = (typeof jevibePref.maxTokens === "number" && Number.isFinite(jevibePref.maxTokens)) ? Math.min(1024, Math.max(64, Math.round(jevibePref.maxTokens))) : 256;
+  var jevibeToggleEl = $("jevibeToggle"), jevibeStatusEl = $("jevibeStatusText");
+  var jevibeUrlEl = $("jevibeUrlInput"), jevibeTokenEl = $("jevibeTokenInput");
+  var jevibeTempEl = $("jevibeTempRange"), jevibeTempValEl = $("jevibeTempValue");
+  var jevibeMaxEl = $("jevibeMaxRange"), jevibeMaxValEl = $("jevibeMaxValue");
+  function saveJevibePref(){ saveJSON(JEVIBE_PREF_KEY, jevibePref); }
+  function jevibeSetStatus(t){ if(jevibeStatusEl) jevibeStatusEl.textContent = t; }
+  function jevibeBaseUrl(){
+    var u = String(jevibePref.url || "").trim().replace(/\/+$/, "");
+    u = u.replace(/\/gradio_api\/call\/chat$/, "");
+    return u || JEVIBE_DEFAULT_URL;
+  }
+  function jevibeIdleStatus(){
+    if(!jevibePref.on) return "Off \u2014 enable to try Jevibe/my-mini-llm (Qwen2.5-7B on Hugging Face ZeroGPU)";
+    return "On \u2014 tried after your saved keys, before the keyless registry (temp " + jevibePref.temp + ", max " + jevibePref.maxTokens + " tokens)";
+  }
+  function jevibeTextOf(v){
+    if(typeof v === "string") return v;
+    if(Array.isArray(v)){
+      if(v.length && Array.isArray(v[0]) && v[0].length >= 2 && typeof v[0][1] === "string"){
+        var last = v[v.length - 1];
+        return (last && typeof last[1] === "string") ? last[1] : "";
+      }
+      for(var i = 0; i < v.length; i++){
+        var t = jevibeTextOf(v[i]);
+        if(t) return t;
+      }
+      return "";
+    }
+    if(v && typeof v === "object"){
+      if(typeof v.content === "string" && v.content) return v.content;
+      if(Array.isArray(v.data)) return jevibeTextOf(v.data);
+      var fromChoices = extractTextFromData(v);
+      if(fromChoices) return fromChoices;
+      if(typeof v.text === "string" && v.text) return v.text;
+    }
+    return "";
+  }
+  function jevibeExtractText(raw){
+    var v = null;
+    try{ v = JSON.parse(raw); }catch(e){ return ""; }
+    return jevibeTextOf(v);
+  }
+  function jevibeAccumulate(acc, piece){
+    if(!piece) return acc;
+    if(acc && piece.indexOf(acc) === 0) return piece;
+    if(acc && acc.indexOf(piece) === 0) return acc;
+    return acc + piece;
+  }
+  async function fetchJevibe(messages, signal, onChunk){
+    var base = jevibeBaseUrl();
+    var ctrl = null;
+    try{ ctrl = new AbortController(); }catch(e){ ctrl = null; }
+    var deadline = setTimeout(function(){ if(ctrl){ try{ ctrl.abort(); }catch(e){} } }, 60000);
+    function onParentAbort(){ if(ctrl){ try{ ctrl.abort(); }catch(e){} } }
+    if(signal){
+      if(signal.aborted && ctrl){ try{ ctrl.abort(); }catch(e){} }
+      else { try{ signal.addEventListener("abort", onParentAbort, { once: true }); }catch(e){} }
+    }
+    var jevibeSignal = ctrl ? ctrl.signal : signal;
+    try{
+      var headers = { "Content-Type": "application/json" };
+      if(jevibePref.token) headers["Authorization"] = "Bearer " + jevibePref.token;
+      var systemText = "", pairs = [], pendingUser = null, lastUser = "";
+      (messages || []).forEach(function(m){
+        var txt = plainTextOf(m);
+        if(m.role === "system"){ if(!systemText) systemText = txt; return; }
+        if(m.role === "user"){ pendingUser = txt; lastUser = txt; }
+        else if(m.role === "assistant" && pendingUser !== null){ pairs.push([pendingUser, txt]); pendingUser = null; }
+      });
+      var prompt = (systemText ? systemText + "\n\n" : "") + lastUser;
+      var res = await fetchWithTimeout(base + "/gradio_api/call/chat", {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify({ data: [prompt, pairs, jevibePref.temp, jevibePref.maxTokens] })
+      }, 45000, jevibeSignal);
+      if(!res.ok){
+        var herr = new Error("Jevibe HTTP " + res.status);
+        herr.httpStatus = res.status;
+        throw herr;
+      }
+      var joinData = null;
+      try{ joinData = await res.json(); }catch(e){}
+      var eventId = joinData && (joinData.event_id || joinData.eventId || joinData.id);
+      if(!eventId) throw new Error("Jevibe join returned no event_id");
+      var getHeaders = {};
+      if(jevibePref.token) getHeaders["Authorization"] = "Bearer " + jevibePref.token;
+      var sseRes = await fetch(base + "/gradio_api/call/chat/" + encodeURIComponent(eventId), { headers: getHeaders, signal: jevibeSignal });
+      if(!sseRes.ok){
+        var gerr = new Error("Jevibe stream HTTP " + sseRes.status);
+        gerr.httpStatus = sseRes.status;
+        throw gerr;
+      }
+      if(!sseRes.body || !sseRes.body.getReader){
+        var rawAll = await sseRes.text();
+        var acc0 = "";
+        String(rawAll || "").split("\n").forEach(function(line){
+          if(line.indexOf("data:") === 0) acc0 = jevibeAccumulate(acc0, jevibeExtractText(line.slice(5).trim()));
+        });
+        if(!acc0.trim()) throw new Error("Empty response from Jevibe (Space busy or still waking?)");
+        jevibeSetStatus("Last reply from Jevibe/my-mini-llm (HF ZeroGPU)");
+        return acc0.trim();
+      }
+      var reader = sseRes.body.getReader();
+      var dec = null;
+      try{ dec = new TextDecoder(); }catch(e){ dec = null; }
+      var buf = "", acc = "", curEvent = "";
+      var doneSeen = false;
+      while(true){
+        var part = await reader.read();
+        if(part.done) break;
+        var chunkText = "";
+        if(dec){
+          chunkText = dec.decode(part.value, { stream: true });
+        }else{
+          var bs = "", arr = part.value;
+          for(var bi = 0; bi < arr.length; bi++) bs += String.fromCharCode(arr[bi]);
+          try{ chunkText = decodeURIComponent(escape(bs)); }catch(e2){ chunkText = bs; }
+        }
+        buf += chunkText;
+        var lines = buf.split("\n");
+        buf = lines.pop();
+        for(var li = 0; li < lines.length; li++){
+          var line = lines[li].replace(/\r$/, "");
+          if(line.indexOf("event:") === 0){ curEvent = line.slice(6).trim(); continue; }
+          if(line.indexOf("data:") !== 0) continue;
+          var payload = line.slice(5).trim();
+          if(!payload) continue;
+          if(curEvent === "error") throw new Error("Jevibe error: " + payload.slice(0, 120));
+          var piece = jevibeExtractText(payload);
+          if(piece){
+            acc = jevibeAccumulate(acc, piece);
+            if(onChunk){ try{ onChunk(acc); }catch(e){} }
+          }
+          if(curEvent === "complete") doneSeen = true;
+          curEvent = "";
+        }
+        if(doneSeen) break;
+      }
+      if(doneSeen){ try{ reader.cancel(); }catch(e){} }
+      if(!acc.trim()) throw new Error("Empty response from Jevibe (Space busy or still waking?)");
+      jevibeSetStatus("Last reply from Jevibe/my-mini-llm (HF ZeroGPU)");
+      return acc.trim();
+    }finally{
+      clearTimeout(deadline);
+      if(signal){ try{ signal.removeEventListener("abort", onParentAbort); }catch(e){} }
+    }
+  }
+  if(jevibeToggleEl){
+    jevibeToggleEl.checked = !!jevibePref.on;
+    jevibeToggleEl.addEventListener("change", function(){
+      jevibePref.on = !!jevibeToggleEl.checked;
+      saveJevibePref();
+      jevibeSetStatus(jevibeIdleStatus());
+      showToast(jevibePref.on ? "Jevibe/my-mini-llm on" : "Jevibe/my-mini-llm off");
+    });
+  }
+  if(jevibeUrlEl){
+    jevibeUrlEl.value = jevibePref.url || "";
+    jevibeUrlEl.addEventListener("change", function(){
+      jevibePref.url = String(jevibeUrlEl.value || "").trim();
+      saveJevibePref();
+    });
+  }
+  if(jevibeTokenEl){
+    jevibeTokenEl.value = jevibePref.token || "";
+    jevibeTokenEl.addEventListener("change", function(){
+      jevibePref.token = String(jevibeTokenEl.value || "").trim();
+      saveJevibePref();
+    });
+  }
+  if(jevibeTempEl){
+    jevibeTempEl.value = String(jevibePref.temp);
+    if(jevibeTempValEl) jevibeTempValEl.textContent = String(jevibePref.temp);
+    jevibeTempEl.addEventListener("input", function(){
+      var v = parseFloat(jevibeTempEl.value);
+      if(Number.isFinite(v)){
+        jevibePref.temp = Math.min(1.5, Math.max(0, v));
+        if(jevibeTempValEl) jevibeTempValEl.textContent = String(jevibePref.temp);
+        saveJevibePref();
+        jevibeSetStatus(jevibeIdleStatus());
+      }
+    });
+  }
+  if(jevibeMaxEl){
+    jevibeMaxEl.value = String(jevibePref.maxTokens);
+    if(jevibeMaxValEl) jevibeMaxValEl.textContent = String(jevibePref.maxTokens);
+    jevibeMaxEl.addEventListener("input", function(){
+      var v = parseInt(jevibeMaxEl.value, 10);
+      if(Number.isFinite(v)){
+        jevibePref.maxTokens = Math.min(1024, Math.max(64, v));
+        if(jevibeMaxValEl) jevibeMaxValEl.textContent = String(jevibePref.maxTokens);
+        saveJevibePref();
+        jevibeSetStatus(jevibeIdleStatus());
+      }
+    });
+  }
+  jevibeSetStatus(jevibeIdleStatus());
+
   /* ================= Keyless connector layer (experimental) ================= */
   var CONNECTORS_KEY = "vexia_zovex_connectors";
   var KEYLESS_REGISTRY = [
@@ -5514,6 +5739,7 @@
     if(step.connector) return connectorName(step.connector);
     if(step.provider === "groq") return "Groq";
     if(step.provider === "gemini") return "Gemini";
+    if(step.provider === "jevibe") return "Jevibe/my-mini-llm";
     if(step.provider === "pollinations") return "Pollinations";
     return "next engine";
   }
@@ -5523,6 +5749,7 @@
     if(sel) plan.push({ connector: sel });
     if(apiKeys.groq) plan.push({ provider: "groq" });
     if(apiKeys.gemini) plan.push({ provider: "gemini" });
+    if(jevibePref.on) plan.push({ provider: "jevibe" });
     if(connectorPref.autoFallback){
       allConnectors().forEach(function(c){
         if(sel && c.id === sel.id) return;
@@ -7217,7 +7444,7 @@
     return text.trim();
   }
 
-  async function fetchAI(messages, signal){
+  async function fetchAI(messages, signal, onChunk){
     var plan = buildConnectorPlan();
     var vision = hasVisionImages(messages);
     var started = Date.now();
@@ -7225,6 +7452,7 @@
     for(var i = 0; i < plan.length; i++){
       var step = plan[i];
       if(signal && signal.aborted) throw lastErr || new Error("aborted");
+      if(step.provider === "jevibe" && vision) continue;
       if(step.connector){
         if(vision) continue;
         if(Date.now() - started > 30000){
@@ -7237,6 +7465,7 @@
         if(step.provider === "groq") return await fetchGroq(messages, apiKeys.groq, signal);
         if(step.provider === "gemini") return await fetchGemini(messages, apiKeys.gemini, signal);
         if(step.provider === "pollinations") return await fetchPollinations(messages, signal);
+        if(step.provider === "jevibe") return await fetchJevibe(messages, signal, onChunk);
         return await fetchConnector(step.connector, messages, signal);
       }catch(e){
         if(signal && signal.aborted) throw e;
@@ -7245,6 +7474,9 @@
         if(step.connector && next){
           var why = e && e.httpStatus === 429 ? "rate limited" : (e && e.httpStatus ? ("HTTP " + e.httpStatus) : "failed");
           connectorNotify(connectorName(step.connector) + " " + why + ", switching to " + stepLabel(next) + "\u2026");
+        }else if(step.provider === "jevibe" && next){
+          var jwhy = e && e.httpStatus === 429 ? "rate limited (429)" : (e && e.httpStatus ? ("HTTP " + e.httpStatus) : ((e && e.name === "AbortError") ? "timed out (Space asleep?)" : String((e && e.message) || e).slice(0, 60)));
+          jevibeSetStatus("Jevibe unavailable (" + jwhy + ") \u2014 fell back to " + stepLabel(next) + ".");
         }
       }
     }
@@ -7360,7 +7592,10 @@
         if(cvImgText){ full = cvImgText; cvronImageUsed = true; }
       }
       if(!full) full = await fetchNano(messages);
-      if(!full && !stopRequested) full = await fetchAI(messages, abortController ? abortController.signal : undefined);
+      if(!full && !stopRequested) full = await fetchAI(messages, abortController ? abortController.signal : undefined, function(partial){
+        var lbl = document.querySelector("#thinkingMsg .thinking-label");
+        if(lbl) lbl.textContent = "Jevibe streaming\u2026 " + String(partial || "").replace(/\s+/g, " ").slice(0, 110);
+      });
       if(!stopRequested && !cvronImageUsed && imageRequestText && !hasAiHtmlFence(full)){
         full = String(full || "").trim() + "\n\nHere is the image, made with HTML:\n\n" + buildLocalAiHtmlImageFence(imageRequestText);
       }
