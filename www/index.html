@@ -1803,6 +1803,7 @@
             </div>
             <div class="key-label-row" style="margin-top:12px"><span class="key-label">Space endpoint (override)</span></div>
             <div class="key-input"><input id="jevibeUrlInput" placeholder="https://jevibe-my-mini-llm.hf.space (default)" autocomplete="off" spellcheck="false" aria-label="Jevibe Space endpoint override"></div>
+            <p class="key-hint">Works with any Gradio backend: paste a Space URL or your own self-hosted link (e.g. a Colab <code>gradio.live</code> URL from your notebook). If the endpoint shape differs from the Jevibe Space, Zovex reads its <code>/config</code> once and adapts automatically. The token field stays blank for public backends.</p>
             <div class="key-label-row" style="margin-top:10px"><span class="key-label">Hugging Face token (optional, private Spaces)</span></div>
             <div class="key-input"><input type="password" id="jevibeTokenInput" placeholder="hf_&#8230; (blank = none)" autocomplete="off" spellcheck="false" aria-label="Hugging Face token"></div>
             <label class="voice-setting-label" for="jevibeTempRange">Temperature &#8212; <span id="jevibeTempValue">0.7</span></label>
@@ -5509,7 +5510,8 @@
   function jevibeSetStatus(t){ if(jevibeStatusEl) jevibeStatusEl.textContent = t; }
   function jevibeBaseUrl(){
     var u = String(jevibePref.url || "").trim().replace(/\/+$/, "");
-    u = u.replace(/\/gradio_api\/call\/chat$/, "");
+    u = u.replace(/\/gradio_api\/call\/[^/]+$/, "");
+    u = u.replace(/\/config$/, "");
     return u || JEVIBE_DEFAULT_URL;
   }
   function jevibeIdleStatus(){
@@ -5549,6 +5551,157 @@
     if(acc && acc.indexOf(piece) === 0) return acc;
     return acc + piece;
   }
+  var jevibeDiscCache = {};
+  async function jevibeRunCall(base, prefix, apiName, data, token, jevibeSignal, onChunk, successStatus){
+    var headers = { "Content-Type": "application/json" };
+    if(token) headers["Authorization"] = "Bearer " + token;
+    var res = await fetchWithTimeout(base + prefix + "/call/" + apiName, {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify({ data: data })
+    }, 45000, jevibeSignal);
+    if(!res.ok){
+      var herr = new Error("Jevibe HTTP " + res.status);
+      herr.httpStatus = res.status;
+      throw herr;
+    }
+    var joinData = null;
+    try{ joinData = await res.json(); }catch(e){}
+    var eventId = joinData && (joinData.event_id || joinData.eventId || joinData.id);
+    if(!eventId) throw new Error("Jevibe join returned no event_id");
+    var getHeaders = {};
+    if(token) getHeaders["Authorization"] = "Bearer " + token;
+    var sseRes = await fetch(base + prefix + "/call/" + apiName + "/" + encodeURIComponent(eventId), { headers: getHeaders, signal: jevibeSignal });
+    if(!sseRes.ok){
+      var gerr = new Error("Jevibe stream HTTP " + sseRes.status);
+      gerr.httpStatus = sseRes.status;
+      throw gerr;
+    }
+    if(!sseRes.body || !sseRes.body.getReader){
+      var rawAll = await sseRes.text();
+      var acc0 = "";
+      String(rawAll || "").split("\n").forEach(function(line){
+        if(line.indexOf("data:") === 0) acc0 = jevibeAccumulate(acc0, jevibeExtractText(line.slice(5).trim()));
+      });
+      if(!acc0.trim()) throw new Error("Empty response from Jevibe (Space busy or still waking?)");
+      if(successStatus) jevibeSetStatus(successStatus);
+      return acc0.trim();
+    }
+    var reader = sseRes.body.getReader();
+    var dec = null;
+    try{ dec = new TextDecoder(); }catch(e){ dec = null; }
+    var buf = "", acc = "", curEvent = "";
+    var doneSeen = false;
+    while(true){
+      var part = await reader.read();
+      if(part.done) break;
+      var chunkText = "";
+      if(dec){
+        chunkText = dec.decode(part.value, { stream: true });
+      }else{
+        var bs = "", arr = part.value;
+        for(var bi = 0; bi < arr.length; bi++) bs += String.fromCharCode(arr[bi]);
+        try{ chunkText = decodeURIComponent(escape(bs)); }catch(e2){ chunkText = bs; }
+      }
+      buf += chunkText;
+      var lines = buf.split("\n");
+      buf = lines.pop();
+      for(var li = 0; li < lines.length; li++){
+        var line = lines[li].replace(/\r$/, "");
+        if(line.indexOf("event:") === 0){ curEvent = line.slice(6).trim(); continue; }
+        if(line.indexOf("data:") !== 0) continue;
+        var payload = line.slice(5).trim();
+        if(!payload) continue;
+        if(curEvent === "error") throw new Error("Jevibe error: " + payload.slice(0, 120));
+        var piece = jevibeExtractText(payload);
+        if(piece){
+          acc = jevibeAccumulate(acc, piece);
+          if(onChunk){ try{ onChunk(acc); }catch(e){} }
+        }
+        if(curEvent === "complete") doneSeen = true;
+        curEvent = "";
+      }
+      if(doneSeen) break;
+    }
+    if(doneSeen){ try{ reader.cancel(); }catch(e){} }
+    if(!acc.trim()) throw new Error("Empty response from Jevibe (Space busy or still waking?)");
+    if(successStatus) jevibeSetStatus(successStatus);
+    return acc.trim();
+  }
+  function jevibeParseConfig(cfg){
+    if(!cfg || typeof cfg !== "object") return null;
+    var prefix = (typeof cfg.api_prefix === "string" && cfg.api_prefix) ? cfg.api_prefix : "/gradio_api";
+    var byId = {};
+    (Array.isArray(cfg.components) ? cfg.components : []).forEach(function(c){
+      if(c && typeof c.id !== "undefined"){
+        var p = (c.props && typeof c.props === "object") ? c.props : {};
+        byId[c.id] = { type: String(c.type || ""), label: String(p.label || ""), min: p.minimum, max: p.maximum, def: p.value };
+      }
+    });
+    var deps = (Array.isArray(cfg.dependencies) ? cfg.dependencies : []).filter(function(d){
+      return d && d.backend_fn === true && typeof d.api_name === "string" && d.api_name && Array.isArray(d.inputs) && d.inputs.length > 0;
+    });
+    if(!deps.length) return null;
+    var dep = null;
+    for(var di = 0; di < deps.length; di++){ if(deps[di].api_name === "chat"){ dep = deps[di]; break; } }
+    if(!dep) dep = deps[0];
+    var textCount = 0;
+    var slots = dep.inputs.map(function(id){
+      var c = byId[id] || { type: "", label: "", min: undefined, max: undefined, def: undefined };
+      var type = c.type, label = c.label.toLowerCase(), role = null;
+      if(type === "textbox" || type === "text"){
+        textCount++;
+        role = textCount === 1 ? "message" : (textCount === 2 ? "system" : null);
+      }else if(type.indexOf("chatbot") >= 0){
+        role = "history";
+      }else if(type === "slider" || type === "number"){
+        if(label.indexOf("temp") >= 0) role = "temp";
+        else if(label.indexOf("token") >= 0) role = "tokens";
+        else if(typeof c.max === "number" && c.max <= 2.5) role = "temp";
+        else if(typeof c.max === "number" && c.max >= 32) role = "tokens";
+      }
+      return { role: role, min: c.min, max: c.max, def: c.def };
+    });
+    var hasMessage = slots.some(function(s){ return s.role === "message"; });
+    if(!hasMessage) return null;
+    return {
+      prefix: prefix,
+      apiName: dep.api_name,
+      slots: slots,
+      signature: dep.api_name + "|" + slots.map(function(s){ return s.role || "?"; }).join(",")
+    };
+  }
+  async function jevibeDiscover(base, token, signal){
+    if(Object.prototype.hasOwnProperty.call(jevibeDiscCache, base)) return jevibeDiscCache[base];
+    var out = null;
+    try{
+      var headers = {};
+      if(token) headers["Authorization"] = "Bearer " + token;
+      var res = await fetchWithTimeout(base + "/config", { headers: headers }, 10000, signal);
+      if(res && res.ok){
+        var cfg = await res.json();
+        out = jevibeParseConfig(cfg);
+      }
+    }catch(e){ out = null; }
+    jevibeDiscCache[base] = out;
+    return out;
+  }
+  function jevibeBuildPayload(disc, ctx){
+    return disc.slots.map(function(s){
+      var v;
+      if(s.role === "message") v = ctx.userText;
+      else if(s.role === "system") v = ctx.systemText;
+      else if(s.role === "history") v = ctx.pairs;
+      else if(s.role === "temp") v = jevibePref.temp;
+      else if(s.role === "tokens") v = jevibePref.maxTokens;
+      else v = (typeof s.def !== "undefined" ? s.def : null);
+      if(typeof v === "number"){
+        if(typeof s.min === "number" && v < s.min) v = s.min;
+        if(typeof s.max === "number" && v > s.max) v = s.max;
+      }
+      return v;
+    });
+  }
   async function fetchJevibe(messages, signal, onChunk){
     var base = jevibeBaseUrl();
     var ctrl = null;
@@ -5561,88 +5714,27 @@
     }
     var jevibeSignal = ctrl ? ctrl.signal : signal;
     try{
-      var headers = { "Content-Type": "application/json" };
-      if(jevibePref.token) headers["Authorization"] = "Bearer " + jevibePref.token;
       var systemText = "", pairs = [], pendingUser = null, lastUser = "";
       (messages || []).forEach(function(m){
         var txt = plainTextOf(m);
-        if(m.role === "system"){ if(!systemText) systemText = txt; return; }
-        if(m.role === "user"){ pendingUser = txt; lastUser = txt; }
-        else if(m.role === "assistant" && pendingUser !== null){ pairs.push([pendingUser, txt]); pendingUser = null; }
+        var mrole = m && m.role;
+        if(mrole === "system"){ if(!systemText) systemText = txt; return; }
+        if(mrole === "user"){ pendingUser = txt; lastUser = txt; }
+        else if(mrole === "assistant" && pendingUser !== null){ pairs.push([pendingUser, txt]); pendingUser = null; }
       });
       var prompt = (systemText ? systemText + "\n\n" : "") + lastUser;
-      var res = await fetchWithTimeout(base + "/gradio_api/call/chat", {
-        method: "POST",
-        headers: headers,
-        body: JSON.stringify({ data: [prompt, pairs, jevibePref.temp, jevibePref.maxTokens] })
-      }, 45000, jevibeSignal);
-      if(!res.ok){
-        var herr = new Error("Jevibe HTTP " + res.status);
-        herr.httpStatus = res.status;
-        throw herr;
+      var delivered = false;
+      function relay(t){ delivered = true; if(onChunk){ try{ onChunk(t); }catch(e){} } }
+      var triedSig = "chat|message,history,temp,tokens";
+      try{
+        return await jevibeRunCall(base, "/gradio_api", "chat", [prompt, pairs, jevibePref.temp, jevibePref.maxTokens], jevibePref.token, jevibeSignal, relay, "Last reply from Jevibe/my-mini-llm (HF ZeroGPU)");
+      }catch(e1){
+        if(delivered) throw e1;
+        var disc = await jevibeDiscover(base, jevibePref.token, jevibeSignal);
+        if(!disc || disc.signature === triedSig) throw e1;
+        var data2 = jevibeBuildPayload(disc, { userText: lastUser, systemText: systemText, pairs: pairs });
+        return await jevibeRunCall(base, disc.prefix, disc.apiName, data2, jevibePref.token, jevibeSignal, relay, "Last reply from your Gradio backend (/" + disc.apiName + ")");
       }
-      var joinData = null;
-      try{ joinData = await res.json(); }catch(e){}
-      var eventId = joinData && (joinData.event_id || joinData.eventId || joinData.id);
-      if(!eventId) throw new Error("Jevibe join returned no event_id");
-      var getHeaders = {};
-      if(jevibePref.token) getHeaders["Authorization"] = "Bearer " + jevibePref.token;
-      var sseRes = await fetch(base + "/gradio_api/call/chat/" + encodeURIComponent(eventId), { headers: getHeaders, signal: jevibeSignal });
-      if(!sseRes.ok){
-        var gerr = new Error("Jevibe stream HTTP " + sseRes.status);
-        gerr.httpStatus = sseRes.status;
-        throw gerr;
-      }
-      if(!sseRes.body || !sseRes.body.getReader){
-        var rawAll = await sseRes.text();
-        var acc0 = "";
-        String(rawAll || "").split("\n").forEach(function(line){
-          if(line.indexOf("data:") === 0) acc0 = jevibeAccumulate(acc0, jevibeExtractText(line.slice(5).trim()));
-        });
-        if(!acc0.trim()) throw new Error("Empty response from Jevibe (Space busy or still waking?)");
-        jevibeSetStatus("Last reply from Jevibe/my-mini-llm (HF ZeroGPU)");
-        return acc0.trim();
-      }
-      var reader = sseRes.body.getReader();
-      var dec = null;
-      try{ dec = new TextDecoder(); }catch(e){ dec = null; }
-      var buf = "", acc = "", curEvent = "";
-      var doneSeen = false;
-      while(true){
-        var part = await reader.read();
-        if(part.done) break;
-        var chunkText = "";
-        if(dec){
-          chunkText = dec.decode(part.value, { stream: true });
-        }else{
-          var bs = "", arr = part.value;
-          for(var bi = 0; bi < arr.length; bi++) bs += String.fromCharCode(arr[bi]);
-          try{ chunkText = decodeURIComponent(escape(bs)); }catch(e2){ chunkText = bs; }
-        }
-        buf += chunkText;
-        var lines = buf.split("\n");
-        buf = lines.pop();
-        for(var li = 0; li < lines.length; li++){
-          var line = lines[li].replace(/\r$/, "");
-          if(line.indexOf("event:") === 0){ curEvent = line.slice(6).trim(); continue; }
-          if(line.indexOf("data:") !== 0) continue;
-          var payload = line.slice(5).trim();
-          if(!payload) continue;
-          if(curEvent === "error") throw new Error("Jevibe error: " + payload.slice(0, 120));
-          var piece = jevibeExtractText(payload);
-          if(piece){
-            acc = jevibeAccumulate(acc, piece);
-            if(onChunk){ try{ onChunk(acc); }catch(e){} }
-          }
-          if(curEvent === "complete") doneSeen = true;
-          curEvent = "";
-        }
-        if(doneSeen) break;
-      }
-      if(doneSeen){ try{ reader.cancel(); }catch(e){} }
-      if(!acc.trim()) throw new Error("Empty response from Jevibe (Space busy or still waking?)");
-      jevibeSetStatus("Last reply from Jevibe/my-mini-llm (HF ZeroGPU)");
-      return acc.trim();
     }finally{
       clearTimeout(deadline);
       if(signal){ try{ signal.removeEventListener("abort", onParentAbort); }catch(e){} }
