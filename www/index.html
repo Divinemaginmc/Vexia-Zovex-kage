@@ -572,6 +572,12 @@
   .tool-out ul,.tool-out ol{margin:0 0 10px;padding-left:18px}
   .tool-out strong{font-weight:650;color:#fff}
   .tool-out code{font-family:ui-monospace,Menlo,Consolas,monospace;background:rgba(125,211,252,.12);padding:1px 5px;border-radius:6px}
+  .study-timer-big{font-size:46px;font-weight:800;text-align:center;letter-spacing:.04em;margin:12px 0 2px;font-variant-numeric:tabular-nums}
+  .study-mode-active{border-color:rgba(56,189,248,.65)!important;color:#7eeeff!important}
+  .study-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid #232a30;border-radius:12px;margin-top:8px}
+  .study-row-name{font-weight:650;font-size:14px}
+  .study-row-meta{font-size:12px;color:#8b949d;margin-top:2px}
+  .study-del{background:none;border:none;color:#ff5470;font-size:19px;line-height:1;cursor:pointer;padding:4px 8px}
   .agent-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
   .agent-report{
     margin-top:14px;background:#0D0D10;border:1px solid var(--line);border-radius:14px;
@@ -1215,6 +1221,112 @@
     </div>
   </div>
 
+  <!-- ===== Study sheet (focus timer, subjects, flashcards, AI coach) ===== -->
+  <section class="settings-sheet" id="studySheet" aria-label="Zovex Study" aria-hidden="true">
+    <div class="settings-head">
+      <div>
+        <h2>Study</h2>
+        <div class="sub">Focus &#8226; Subjects &#8226; Flashcards &#8226; AI coach</div>
+      </div>
+      <button class="close-btn" id="studyCloseBtn" aria-label="Close study">&times;</button>
+    </div>
+    <div class="settings-scroll" id="studyScroll">
+      <div class="settings-content">
+
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title">Focus timer</span>
+            <span class="section-note">Minutes count on completion</span>
+          </div>
+          <div class="card">
+            <label class="voice-setting-label" for="studyTimerSubject">Subject</label>
+            <select class="agent-input" id="studyTimerSubject" aria-label="Timer subject"></select>
+            <div class="study-timer-big" id="studyTimerText">25:00</div>
+            <p class="key-hint" id="studyTimerStatus" style="text-align:center">Ready when you are.</p>
+            <label class="voice-setting-label" for="studyTimerMinutes">Minutes</label>
+            <div class="key-input"><input class="agent-input" id="studyTimerMinutes" type="number" min="1" max="600" step="1" value="25" aria-label="Focus minutes"></div>
+            <div class="agent-actions">
+              <button class="btn-secondary study-preset-btn" type="button" data-min="15">15m</button>
+              <button class="btn-secondary study-preset-btn" type="button" data-min="25">25m</button>
+              <button class="btn-secondary study-preset-btn" type="button" data-min="50">50m</button>
+            </div>
+            <div class="agent-actions">
+              <button class="btn-primary" id="studyTimerStartBtn" type="button">Start focus</button>
+              <button class="btn-secondary" id="studyTimerPauseBtn" type="button">Pause</button>
+              <button class="btn-secondary" id="studyTimerResetBtn" type="button">Reset</button>
+            </div>
+            <p class="key-hint">A completed timer logs its minutes to the subject below &#8212; paused or reset sessions don&#8217;t count, so the streak stays honest.</p>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title">Subjects &amp; goals</span>
+            <span class="section-note">On this device</span>
+          </div>
+          <div class="card">
+            <div class="key-input"><input class="agent-input" id="subjectNameInput" placeholder="Subject e.g. Biology" autocomplete="off" spellcheck="false" aria-label="Subject name"></div>
+            <div class="key-input" style="margin-top:8px"><input class="agent-input" id="subjectDateInput" type="date" aria-label="Exam date"></div>
+            <div class="key-input" style="margin-top:8px"><input class="agent-input" id="subjectGoalInput" type="number" min="5" max="1440" step="5" placeholder="Daily goal minutes e.g. 30" aria-label="Daily goal minutes"></div>
+            <div class="agent-actions">
+              <button class="btn-primary" id="subjectAddBtn" type="button">Add subject</button>
+            </div>
+            <div id="studySubjectList"><p class="key-hint">No subjects yet. Add your first one above &#8212; the timer, flashcards and goals all hang off this list.</p></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title">Flashcards</span>
+            <span class="section-note">Spaced review</span>
+          </div>
+          <div class="card">
+            <label class="voice-setting-label" for="cardSubjectSelect">Subject</label>
+            <select class="agent-input" id="cardSubjectSelect" aria-label="Flashcard subject"></select>
+            <div class="key-input" style="margin-top:8px"><input class="agent-input" id="cardFrontInput" placeholder="Front &#8212; question or term" autocomplete="off" spellcheck="false" aria-label="Flashcard front"></div>
+            <div class="key-input" style="margin-top:8px"><input class="agent-input" id="cardBackInput" placeholder="Back &#8212; answer" autocomplete="off" spellcheck="false" aria-label="Flashcard back"></div>
+            <div class="agent-actions">
+              <button class="btn-secondary" id="cardAddBtn" type="button">Add flashcard</button>
+            </div>
+            <p class="key-hint" id="flashCounter">0 due &#183; 0 total</p>
+            <div class="agent-report tool-out" id="flashCardText" role="status">No flashcards yet. Add your first card above.</div>
+            <div class="agent-actions">
+              <button class="btn-secondary" id="flashFlipBtn" type="button">Flip card</button>
+              <button class="btn-secondary" id="flashAgainBtn" type="button">Again (1d)</button>
+              <button class="btn-secondary" id="flashGoodBtn" type="button">Good (3d)</button>
+              <button class="btn-secondary" id="flashEasyBtn" type="button">Easy (7d)</button>
+            </div>
+            <p class="key-hint" id="flashStatusText">Grade yourself honestly: Again brings it back tomorrow, Good in 3 days, Easy in a week.</p>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title">AI study coach</span>
+            <span class="section-note">Via your chat engines</span>
+          </div>
+          <div class="card">
+            <p>Pick a mode, paste a topic or your notes, and run it. Replies come from your normal engine chain (selected connector, saved keys, keyless registry, Pollinations, offline brain).</p>
+            <div class="agent-actions" style="margin-top:6px">
+              <button class="btn-secondary study-mode-btn" type="button" data-mode="explain">Explain like a teacher</button>
+              <button class="btn-secondary study-mode-btn study-mode-active" type="button" data-mode="quiz">Quiz me</button>
+              <button class="btn-secondary study-mode-btn" type="button" data-mode="summarize">Summarize my notes</button>
+              <button class="btn-secondary study-mode-btn" type="button" data-mode="plan">Study plan</button>
+            </div>
+            <p class="key-hint" id="studyAiStatus">Mode: Quiz me</p>
+            <label class="voice-setting-label" for="studyAiInput">Topic or notes</label>
+            <textarea class="agent-textarea" id="studyAiInput" rows="5" placeholder="e.g. Photosynthesis &#8212; light reactions and Calvin cycle, or paste your class notes here&#8230;"></textarea>
+            <div class="agent-actions">
+              <button class="btn-primary" id="studyAiRunBtn" type="button">Run coach</button>
+            </div>
+            <div class="agent-report tool-out" id="studyAiOut" role="status">Coach output will appear here.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
   <!-- ===== Tools sheet (backend/MCP tools + ECC-inspired skills) ===== -->
   <section class="settings-sheet" id="toolsSheet" aria-label="Zovex Tools" aria-hidden="true">
     <div class="settings-head">
@@ -1337,6 +1449,10 @@
       <button class="drawer-row" id="toolsBtn" type="button">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
         <span>Tools</span><span class="drawer-row-chev" aria-hidden="true">&#8250;</span>
+      </button>
+      <button class="drawer-row" id="studyBtn" type="button">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>Study</span><span class="drawer-row-chev" aria-hidden="true">&#8250;</span>
       </button>
       <button class="drawer-row" id="settingsBtn">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -3321,7 +3437,11 @@
     { id: "docs-writer", name: "Docs Writer", category: "Writing", desc: "Clear README/docs section with examples.", prompt: "You are in DOCS-WRITER mode (ECC-inspired). Write accurate, scannable documentation for the user's topic: short intro, prerequisites, copy-paste examples, options table if relevant, and a short troubleshooting note. Match the user's existing tone; don't invent APIs that weren't described." },
     { id: "research-brief", name: "Research Brief", category: "Research", desc: "Structured brief: facts, options, recommendation.", prompt: "You are in RESEARCH-BRIEF mode (ECC research-first style). Restate the question, list what is known, present options with trade-offs (small table), give a recommendation with reasoning, and list unknowns plus the exact searches/sources that would settle them. Flag uncertainty honestly instead of filling gaps." },
     { id: "plan-decompose", name: "Plan Decomposer", category: "Planning", desc: "Break a goal into ordered, checkable tasks.", prompt: "You are in PLAN-DECOMPOSE mode (ECC-inspired). Break the user's goal into ordered tasks/epics: name, why it matters, dependencies, and an acceptance check for each. Keep the first task small enough to start today. End with the critical path." },
-    { id: "harness-audit", name: "Harness Audit", category: "Security", desc: "Audit an agent/app setup for leaks and misuse paths.", prompt: "You are in HARNESS-AUDIT mode (ECC-inspired). Audit the described agent/app setup: where prompts/data enter, which tools can be misused, prompt-injection paths, secret handling, and logging gaps. Give a ranked checklist with concrete fixes, and state what you could not verify from the description." }
+    { id: "harness-audit", name: "Harness Audit", category: "Security", desc: "Audit an agent/app setup for leaks and misuse paths.", prompt: "You are in HARNESS-AUDIT mode (ECC-inspired). Audit the described agent/app setup: where prompts/data enter, which tools can be misused, prompt-injection paths, secret handling, and logging gaps. Give a ranked checklist with concrete fixes, and state what you could not verify from the description." },
+    { id: "quiz-me", name: "Quiz Me", category: "Study", desc: "Quiz from a topic or your notes.", prompt: "You are in QUIZ-ME mode. Turn the topic/notes into a short quiz: 5 questions mixing recall and application. Number the questions and hide answers at the end under an \u2018Answers\u2019 heading separated by a line. Do not reveal answers inline." },
+    { id: "explain-teacher", name: "Explain Like a Teacher", category: "Study", desc: "Step-by-step explanation with everyday examples.", prompt: "You are in TEACH-ME mode. Explain the topic step by step like a patient teacher: start from what the learner likely already knows, build one idea at a time, use a concrete everyday example, then a quick check question at the end. Keep language simple, define every technical term once." },
+    { id: "summarize-notes", name: "Summarize My Notes", category: "Study", desc: "Summary, key points, terms and likely exam questions.", prompt: "You are in SUMMARIZE mode. Condense the user\u2019s notes into: (1) a 3-sentence summary, (2) bullet key points, (3) terms to memorize with one-line definitions, (4) likely exam-style questions this material could produce." },
+    { id: "study-plan", name: "Study Plan", category: "Study", desc: "Daily-session plan from foundations to advanced.", prompt: "You are in STUDY-PLAN mode. Build a realistic study plan for the topic/goal: break it into daily sessions, order topics from foundations to advanced, assign focus minutes per session, and end each day with a self-check task. Keep total workload humane and include rest/light review days." }
   ];
   var activeToolSkillId = "";
   function toolSkillById(id){ for(var i = 0; i < TOOL_SKILLS.length; i++) if(TOOL_SKILLS[i].id === id) return TOOL_SKILLS[i]; return null; }
@@ -3389,6 +3509,389 @@
   if(toolSpaceBtn) toolSpaceBtn.addEventListener("click", function(){ closeTools(); openMySpace("html"); });
   var toolSketchBtn = $("toolOpenSketchBtn");
   if(toolSketchBtn) toolSketchBtn.addEventListener("click", function(){ closeTools(); openMySpace("sketch"); });
+
+  /* ================= Study (focus timer, subjects, flashcards, AI coach) ================= */
+  var studySheetEl = $("studySheet");
+  var STUDY_SUBJECTS_KEY = "vexia_zovex_study_subjects";
+  var STUDY_LOG_KEY = "vexia_zovex_study_log";
+  var STUDY_CARDS_KEY = "vexia_zovex_study_cards";
+  var studySubjects = loadJSON(STUDY_SUBJECTS_KEY, []);
+  if(!Array.isArray(studySubjects)) studySubjects = [];
+  studySubjects = studySubjects.filter(function(s){ return s && s.id && s.name; });
+  var studyLog = loadJSON(STUDY_LOG_KEY, {});
+  if(!studyLog || typeof studyLog !== "object" || Array.isArray(studyLog)) studyLog = {};
+  var studyCards = loadJSON(STUDY_CARDS_KEY, []);
+  if(!Array.isArray(studyCards)) studyCards = [];
+  studyCards = studyCards.filter(function(c){ return c && c.id && typeof c.front === "string" && typeof c.back === "string"; });
+  function saveStudySubjects(){ saveJSON(STUDY_SUBJECTS_KEY, studySubjects); }
+  function saveStudyLog(){ saveJSON(STUDY_LOG_KEY, studyLog); }
+  function saveStudyCards(){ saveJSON(STUDY_CARDS_KEY, studyCards); }
+  function studyDayKey(offset){
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    if(offset) d.setDate(d.getDate() + offset);
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+  function studyMinutesOn(dayKey, subjectId){
+    var day = studyLog[dayKey];
+    if(!day || typeof day !== "object") return 0;
+    return Number(day[subjectId] || 0) || 0;
+  }
+  function studyAddMinutes(subjectId, minutes){
+    var k = studyDayKey(0);
+    if(!studyLog[k] || typeof studyLog[k] !== "object") studyLog[k] = {};
+    studyLog[k][subjectId] = (Number(studyLog[k][subjectId] || 0) || 0) + minutes;
+    saveStudyLog();
+  }
+  function studyStreak(subjectId){
+    var streak = 0;
+    var offset = studyMinutesOn(studyDayKey(0), subjectId) > 0 ? 0 : -1;
+    while(streak < 365 && studyMinutesOn(studyDayKey(offset), subjectId) > 0){
+      streak++;
+      offset--;
+    }
+    return streak;
+  }
+  function studySubjectById(id){
+    for(var i = 0; i < studySubjects.length; i++) if(studySubjects[i].id === id) return studySubjects[i];
+    return null;
+  }
+  function studySubjectName(id){
+    var s = studySubjectById(id);
+    return s ? s.name : "General";
+  }
+  function renderSubjects(){
+    var list = $("studySubjectList");
+    if(list){
+      list.innerHTML = "";
+      if(!studySubjects.length){
+        var p = document.createElement("p");
+        p.className = "key-hint";
+        p.textContent = "No subjects yet. Add your first one above \u2014 the timer, flashcards and goals all hang off this list.";
+        list.appendChild(p);
+      }else{
+        studySubjects.forEach(function(s){
+          var row = document.createElement("div");
+          row.className = "study-row";
+          var left = document.createElement("div");
+          var nm = document.createElement("div");
+          nm.className = "study-row-name";
+          nm.textContent = s.name;
+          var meta = document.createElement("div");
+          meta.className = "study-row-meta";
+          var parts = [];
+          var today = Math.round((studyMinutesOn(studyDayKey(0), s.id) || 0) * 10) / 10;
+          parts.push("Today " + today + (s.dailyGoal ? "/" + s.dailyGoal + " min" : " min"));
+          var streak = studyStreak(s.id);
+          if(streak > 0) parts.push(streak + "-day streak");
+          if(s.examDate){
+            var days = Math.ceil((new Date(s.examDate + "T00:00:00") - new Date(studyDayKey(0) + "T00:00:00")) / 86400000);
+            if(Number.isFinite(days)) parts.push(days > 0 ? ("Exam in " + days + "d") : (days === 0 ? "Exam today" : "Exam date passed"));
+          }
+          meta.textContent = parts.join(" \u00B7 ");
+          left.appendChild(nm);
+          left.appendChild(meta);
+          var del = document.createElement("button");
+          del.type = "button";
+          del.className = "study-del";
+          del.textContent = "\u00D7";
+          del.setAttribute("aria-label", "Remove " + s.name);
+          del.addEventListener("click", function(){
+            studySubjects = studySubjects.filter(function(x){ return x.id !== s.id; });
+            saveStudySubjects();
+            renderSubjects();
+            renderSubjectOptions();
+          });
+          row.appendChild(left);
+          row.appendChild(del);
+          list.appendChild(row);
+        });
+      }
+    }
+    renderSubjectOptions();
+  }
+  function renderSubjectOptions(){
+    ["studyTimerSubject", "cardSubjectSelect"].forEach(function(selId){
+      var sel = $(selId);
+      if(!sel) return;
+      var keep = sel.value;
+      sel.innerHTML = "";
+      var gen = document.createElement("option");
+      gen.value = "";
+      gen.textContent = "General";
+      sel.appendChild(gen);
+      studySubjects.forEach(function(s){
+        var o = document.createElement("option");
+        o.value = s.id;
+        o.textContent = s.name;
+        sel.appendChild(o);
+      });
+      var found = false;
+      for(var i = 0; i < sel.options.length; i++) if(sel.options[i].value === keep) found = true;
+      if(found) sel.value = keep;
+    });
+  }
+  function openStudy(){
+    renderSubjects();
+    renderFlash();
+    studyTimerRender();
+    if(studySheetEl){ studySheetEl.classList.add("open"); studySheetEl.setAttribute("aria-hidden", "false"); }
+    var sc = $("studyScroll"); if(sc) sc.scrollTop = 0;
+  }
+  function closeStudy(){
+    if(studySheetEl){ studySheetEl.classList.remove("open"); studySheetEl.setAttribute("aria-hidden", "true"); }
+  }
+  var studyBtn = $("studyBtn");
+  if(studyBtn) studyBtn.addEventListener("click", function(){ closeDrawer(); openStudy(); });
+  var studyCloseBtn = $("studyCloseBtn");
+  if(studyCloseBtn) studyCloseBtn.addEventListener("click", closeStudy);
+
+  var subjectAddBtn = $("subjectAddBtn");
+  if(subjectAddBtn) subjectAddBtn.addEventListener("click", function(){
+    var nameEl = $("subjectNameInput"), dateEl = $("subjectDateInput"), goalEl = $("subjectGoalInput");
+    var name = String((nameEl && nameEl.value) || "").trim();
+    if(!name){ showToast("Name the subject first"); if(nameEl) nameEl.focus(); return; }
+    var goal = parseInt((goalEl && goalEl.value) || "", 10);
+    var subj = {
+      id: "sub-" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),
+      name: name.slice(0, 80),
+      examDate: (dateEl && /^\d{4}-\d{2}-\d{2}$/.test(dateEl.value)) ? dateEl.value : "",
+      dailyGoal: (Number.isFinite(goal) && goal > 0) ? Math.min(1440, goal) : 0
+    };
+    studySubjects.push(subj);
+    saveStudySubjects();
+    if(nameEl) nameEl.value = "";
+    if(dateEl) dateEl.value = "";
+    if(goalEl) goalEl.value = "";
+    renderSubjects();
+    var tsel = $("studyTimerSubject");
+    if(tsel) tsel.value = subj.id;
+    showToast("Subject added: " + subj.name);
+  });
+
+  /* ----- Focus timer ----- */
+  var studyTimer = { totalSec: 25 * 60, remainingSec: 25 * 60, endAt: 0, running: false, started: false, intervalId: null };
+  function studyFmtTime(sec){
+    sec = Math.max(0, Math.ceil(sec));
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ":" + String(s).padStart(2, "0");
+  }
+  function studyTimerStatus(t){ var el = $("studyTimerStatus"); if(el) el.textContent = t; }
+  function studyTimerRender(){
+    var el = $("studyTimerText");
+    if(!el) return;
+    var left = studyTimer.running ? Math.max(0, (studyTimer.endAt - Date.now()) / 1000) : studyTimer.remainingSec;
+    el.textContent = studyFmtTime(left);
+  }
+  function studyTimerStopTick(){
+    if(studyTimer.intervalId){ clearInterval(studyTimer.intervalId); studyTimer.intervalId = null; }
+  }
+  function studyTimerComplete(){
+    studyTimerStopTick();
+    studyTimer.running = false;
+    studyTimer.started = false;
+    var minutes = Math.round((studyTimer.totalSec / 60) * 10) / 10;
+    var sel = $("studyTimerSubject");
+    var sid = sel ? sel.value : "";
+    if(sid) studyAddMinutes(sid, minutes);
+    studyTimer.remainingSec = studyTimer.totalSec;
+    studyTimerRender();
+    renderSubjects();
+    studyTimerStatus("Session complete \u2014 " + minutes + " min " + (sid ? ("logged to " + studySubjectName(sid) + ".") : "done (pick a subject to log minutes).") + " Take a breath, then go again if you like.");
+    showToast("Focus complete \u00B7 +" + minutes + " min");
+    try{ if(navigator.vibrate) navigator.vibrate(120); }catch(e){}
+  }
+  function studyTimerTick(){
+    if((studyTimer.endAt - Date.now()) <= 0){ studyTimerComplete(); return; }
+    studyTimerRender();
+  }
+  function studyTimerInputMinutes(){
+    var inp = $("studyTimerMinutes");
+    var v = parseFloat((inp && inp.value) || "");
+    return (Number.isFinite(v) && v > 0) ? v : 0;
+  }
+  var studyStartBtn = $("studyTimerStartBtn");
+  if(studyStartBtn) studyStartBtn.addEventListener("click", function(){
+    if(studyTimer.running) return;
+    var mins = studyTimerInputMinutes();
+    if(!mins){ showToast("Enter the minutes first"); return; }
+    var total = Math.round(mins * 60);
+    if(!studyTimer.started || studyTimer.remainingSec <= 0){ studyTimer.totalSec = total; studyTimer.remainingSec = total; }
+    studyTimer.started = true;
+    studyTimer.running = true;
+    studyTimer.endAt = Date.now() + studyTimer.remainingSec * 1000;
+    studyTimerStopTick();
+    studyTimer.intervalId = setInterval(studyTimerTick, 250);
+    studyTimerRender();
+    var sel = $("studyTimerSubject");
+    studyTimerStatus("Focusing" + (sel && sel.value ? (" on " + studySubjectName(sel.value)) : "") + " \u2014 " + studyFmtTime(studyTimer.remainingSec) + " to go. Phone down, eyes on the work.");
+  });
+  var studyPauseBtn = $("studyTimerPauseBtn");
+  if(studyPauseBtn) studyPauseBtn.addEventListener("click", function(){
+    if(!studyTimer.running) return;
+    studyTimer.remainingSec = Math.max(0, (studyTimer.endAt - Date.now()) / 1000);
+    studyTimer.running = false;
+    studyTimerStopTick();
+    studyTimerRender();
+    studyTimerStatus("Paused with " + studyFmtTime(studyTimer.remainingSec) + " left \u2014 resume when ready.");
+  });
+  var studyResetBtn = $("studyTimerResetBtn");
+  if(studyResetBtn) studyResetBtn.addEventListener("click", function(){
+    studyTimerStopTick();
+    studyTimer.running = false;
+    studyTimer.started = false;
+    var mins = studyTimerInputMinutes() || 25;
+    studyTimer.totalSec = Math.round(mins * 60);
+    studyTimer.remainingSec = studyTimer.totalSec;
+    studyTimerRender();
+    studyTimerStatus("Ready when you are.");
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".study-preset-btn"), function(b){
+    b.addEventListener("click", function(){
+      var mins = parseInt(b.getAttribute("data-min") || "25", 10);
+      var inp = $("studyTimerMinutes");
+      if(inp) inp.value = String(mins);
+      if(!studyTimer.running){
+        studyTimer.started = false;
+        studyTimer.totalSec = mins * 60;
+        studyTimer.remainingSec = mins * 60;
+        studyTimerRender();
+      }
+    });
+  });
+
+  /* ----- Flashcards (spaced review: 1d / 3d / 7d) ----- */
+  var flashCurrentId = "";
+  var flashFlipped = false;
+  function flashDueCards(){
+    var now = Date.now();
+    return studyCards
+      .filter(function(c){ return Number(c.due || 0) <= now; })
+      .sort(function(a, b){ return (a.due || 0) - (b.due || 0); });
+  }
+  function flashCardById(id){
+    for(var i = 0; i < studyCards.length; i++) if(studyCards[i].id === id) return studyCards[i];
+    return null;
+  }
+  function flashSetEnabled(on){
+    ["flashFlipBtn", "flashAgainBtn", "flashGoodBtn", "flashEasyBtn"].forEach(function(id){
+      var b = $(id);
+      if(b) b.disabled = !on;
+    });
+  }
+  function renderFlash(){
+    var counter = $("flashCounter");
+    var panel = $("flashCardText");
+    var due = flashDueCards();
+    if(counter) counter.textContent = due.length + " due \u00B7 " + studyCards.length + " total";
+    if(!panel) return;
+    if(!due.length){
+      flashCurrentId = "";
+      flashFlipped = false;
+      panel.textContent = studyCards.length ? "No cards due right now \u2014 nice. Add more above, or come back later." : "No flashcards yet. Add your first card above.";
+      flashSetEnabled(false);
+      return;
+    }
+    flashSetEnabled(true);
+    var card = due[0];
+    flashCurrentId = card.id;
+    flashFlipped = false;
+    var flipBtn = $("flashFlipBtn");
+    if(flipBtn) flipBtn.textContent = "Flip card";
+    panel.textContent = card.front + (card.subjectId ? ("\n(" + studySubjectName(card.subjectId) + ")") : "");
+  }
+  var cardAddBtn = $("cardAddBtn");
+  if(cardAddBtn) cardAddBtn.addEventListener("click", function(){
+    var f = $("cardFrontInput"), b = $("cardBackInput"), sel = $("cardSubjectSelect");
+    var front = String((f && f.value) || "").trim();
+    var back = String((b && b.value) || "").trim();
+    if(!front || !back){ showToast("Front and back both needed"); return; }
+    studyCards.push({
+      id: "card-" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),
+      subjectId: sel ? (sel.value || "") : "",
+      front: front.slice(0, 600),
+      back: back.slice(0, 600),
+      due: Date.now(),
+      created: Date.now()
+    });
+    saveStudyCards();
+    if(f) f.value = "";
+    if(b) b.value = "";
+    renderFlash();
+    var st = $("flashStatusText");
+    if(st) st.textContent = "Card added \u2014 it is due for review right now.";
+    showToast("Flashcard added");
+  });
+  var flashFlipBtn = $("flashFlipBtn");
+  if(flashFlipBtn) flashFlipBtn.addEventListener("click", function(){
+    var card = flashCardById(flashCurrentId);
+    var panel = $("flashCardText");
+    if(!card || !panel) return;
+    flashFlipped = !flashFlipped;
+    panel.textContent = flashFlipped ? card.back : card.front;
+    flashFlipBtn.textContent = flashFlipped ? "Show front" : "Flip card";
+  });
+  function flashGrade(days){
+    var card = flashCardById(flashCurrentId);
+    if(!card) return;
+    card.due = Date.now() + days * 86400000;
+    saveStudyCards();
+    var st = $("flashStatusText");
+    if(st) st.textContent = "Scheduled again in " + days + " day" + (days === 1 ? "" : "s") + ".";
+    renderFlash();
+  }
+  var flashAgainBtn = $("flashAgainBtn");
+  if(flashAgainBtn) flashAgainBtn.addEventListener("click", function(){ flashGrade(1); });
+  var flashGoodBtn = $("flashGoodBtn");
+  if(flashGoodBtn) flashGoodBtn.addEventListener("click", function(){ flashGrade(3); });
+  var flashEasyBtn = $("flashEasyBtn");
+  if(flashEasyBtn) flashEasyBtn.addEventListener("click", function(){ flashGrade(7); });
+
+  /* ----- AI study coach ----- */
+  var STUDY_AI_MODES = {
+    explain: { name: "Explain like a teacher", prompt: "You are in TEACH-ME mode. Explain the topic step by step like a patient teacher: start from what the learner likely already knows, build one idea at a time, use a concrete everyday example, then a quick check question at the end. Keep language simple, define every technical term once." },
+    quiz: { name: "Quiz me", prompt: "You are in QUIZ-ME mode. Turn the topic/notes into a short quiz: 5 questions mixing recall and application. Number the questions and hide answers at the end under an \u2018Answers\u2019 heading separated by a line. Do not reveal answers inline." },
+    summarize: { name: "Summarize my notes", prompt: "You are in SUMMARIZE mode. Condense the user\u2019s notes into: (1) a 3-sentence summary, (2) bullet key points, (3) terms to memorize with one-line definitions, (4) likely exam-style questions this material could produce." },
+    plan: { name: "Study plan", prompt: "You are in STUDY-PLAN mode. Build a realistic study plan for the topic/goal: break it into daily sessions, order topics from foundations to advanced, assign focus minutes per session, and end each day with a self-check task. Keep total workload humane and include rest/light review days." }
+  };
+  var activeStudyMode = "quiz";
+  Array.prototype.forEach.call(document.querySelectorAll(".study-mode-btn"), function(b){
+    b.addEventListener("click", function(){
+      activeStudyMode = b.getAttribute("data-mode") || "quiz";
+      Array.prototype.forEach.call(document.querySelectorAll(".study-mode-btn"), function(x){
+        x.classList.toggle("study-mode-active", x === b);
+      });
+      var st = $("studyAiStatus");
+      var mode = STUDY_AI_MODES[activeStudyMode];
+      if(st && mode) st.textContent = "Mode: " + mode.name;
+    });
+  });
+  var studyAiRunBtn = $("studyAiRunBtn");
+  if(studyAiRunBtn) studyAiRunBtn.addEventListener("click", async function(){
+    var inp = $("studyAiInput");
+    var text = String((inp && inp.value) || "").trim();
+    var out = $("studyAiOut");
+    if(!text){ showToast("Add a topic or paste your notes first"); if(inp) inp.focus(); return; }
+    var mode = STUDY_AI_MODES[activeStudyMode] || STUDY_AI_MODES.quiz;
+    studyAiRunBtn.disabled = true;
+    if(out) out.textContent = "Running " + mode.name + "\u2026";
+    try{
+      var messages = [
+        { role: "system", content: buildSystemPrompt() + "\n\nSTUDY COACH \u2014 " + mode.name + ":\n" + mode.prompt },
+        { role: "user", content: text }
+      ];
+      var full = await fetchAI(messages, undefined);
+      if(out && full) setMarkdown(out, String(full));
+      else if(out) out.textContent = "The coach returned nothing \u2014 try again.";
+    }catch(e){
+      if(out) out.textContent = "No engine answered (" + String((e && e.message) || e) + "). Check Settings \u2192 Keyless connectors for a reachable engine, then run again.";
+    }
+    studyAiRunBtn.disabled = false;
+  });
+
 
   $("pillBtn").addEventListener("click", openSettings);
   $("settingsCloseBtn").addEventListener("click", closeSettings);
@@ -7223,6 +7726,7 @@
     if(pinOverlay.classList.contains("open")) closePin();
     else if(settingsSheet.classList.contains("open")) closeSettings();
     else if(toolsSheetEl && toolsSheetEl.classList.contains("open")) closeTools();
+    else if(studySheetEl && studySheetEl.classList.contains("open")) closeStudy();
     else if(drawerEl.classList.contains("open")) closeDrawer();
     else closePlusPopover();
   });
