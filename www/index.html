@@ -1133,10 +1133,14 @@
 
   root.addEventListener("pointerdown", function(){ if(firstRun) ensureAudio(); });
 
-  if(reduced || !gl || !hasRaf){
-    if(!gl) canvas.style.display = "none";
+  if(!gl) canvas.style.display = "none";
+  if(reduced || !hasRaf){
     finishIntro();
   } else {
+    /* WebGL unavailable (some WebViews/GPUs): the DOM/CSS intro still
+       plays in full (reticle, title slam, flash, exit) - drawFrame
+       simply no-ops without a GL context. Previously this skipped
+       the splash instantly, so the intro looked missing entirely. */
     rafId = requestAnimationFrame(frame);
   }
 })();
