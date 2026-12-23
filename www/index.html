@@ -6216,6 +6216,7 @@
   if(typeof hfRouterPref.token !== "string") hfRouterPref.token = "";
   if(typeof hfRouterPref.model !== "string" || !hfRouterPref.model.trim()) hfRouterPref.model = HF_ROUTER_DEFAULT_MODEL;
   if(typeof hfRouterPref.proxyUrl !== "string") hfRouterPref.proxyUrl = "";
+  var hfRouterLastErrorDetail = "";
   var hfRouterToggleEl = $("hfRouterToggle"), hfRouterTokenEl = $("hfRouterTokenInput"), hfRouterModelEl = $("hfRouterModelInput"), hfRouterProxyEl = $("hfRouterProxyInput"), hfRouterStatusEl = $("hfRouterStatusText");
   function saveHfRouterPref(){ saveJSON(HF_ROUTER_PREF_KEY, hfRouterPref); }
   function hfRouterSetStatus(t){ if(hfRouterStatusEl) hfRouterStatusEl.textContent = t; }
@@ -6240,13 +6241,23 @@
       })
     }, 35000, signal);
     if(!res.ok){
-      var rerr = new Error("HF Router error (" + res.status + ")");
+      var errBody = "";
+      try{ errBody = String(await res.text() || ""); }catch(e2){}
+      var excerpt = errBody.replace(/\s+/g, " ").trim().slice(0, 240);
+      var via = proxyUrl ? "HF Router (proxy)" : "HF Router";
+      var detail = via + " HTTP " + res.status + (excerpt ? ": " + excerpt : "");
+      hfRouterLastErrorDetail = detail;
+      try{ showToast(detail); }catch(e3){}
+      hfRouterSetStatus("Last error: HTTP " + res.status + (excerpt ? " \u2014 " + excerpt : ""));
+      var rerr = new Error(via + " error (" + res.status + ")");
       rerr.httpStatus = res.status;
       throw rerr;
     }
     var data = await res.json().catch(function(){ return null; });
     var text = extractTextFromData(data);
     if(!text || !text.trim()) throw new Error("Empty HF Router response");
+    hfRouterLastErrorDetail = "";
+    hfRouterSetStatus(hfRouterIdleStatus());
     return text.trim();
   }
   if(hfRouterToggleEl){
@@ -8307,6 +8318,7 @@
       if(chat.messages[thi].role === "user"){ turnHasImages = msgImages(chat.messages[thi]).length > 0; break; }
     }
     pendingEngineLabel = "";
+    hfRouterLastErrorDetail = "";
     var cvronImageUsed = false;
 
     var full = "";
@@ -8347,6 +8359,11 @@
       }
       pendingEngineLabel = "";
       setLastEngine(imageRequestText && !lastUserImages.length ? "Offline brain \u00b7 local HTML/SVG image" : "Offline brain (on-device)");
+    }
+    if(hfRouterLastErrorDetail){
+      var lastRouterErr = hfRouterLastErrorDetail;
+      hfRouterLastErrorDetail = "";
+      try{ showToast(lastRouterErr); }catch(e4){}
     }
 
     removeThinking();
