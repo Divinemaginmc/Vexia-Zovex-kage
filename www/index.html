@@ -619,7 +619,7 @@
   .ai-html-card{border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:10px 0;background:rgba(255,255,255,.03);max-width:100%}
   .ai-html-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;font-size:12.5px;font-weight:650}
   .ai-html-badge{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--cyan);border:1px solid var(--line-strong);border-radius:999px;padding:3px 9px;white-space:nowrap}
-  .ai-html-frame{display:block;width:100%;height:min(320px,58vw);border:0;background:#0b0d12}
+  .ai-html-frame{display:block;width:100%;height:clamp(200px,44vh,420px);overflow:hidden;border:0;background:#0b0d12}
   .ai-html-actions{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px}
   .ai-html-actions .btn-primary,.ai-html-actions .btn-secondary{min-height:36px;padding:0 14px;font-size:13px}
   .ai-html-output{display:none;border-top:1px solid var(--line)}
@@ -1856,6 +1856,16 @@
             <label class="voice-setting-label" for="jevibeMaxRange">Max new tokens &#8212; <span id="jevibeMaxValue">256</span></label>
             <input type="range" id="jevibeMaxRange" min="64" max="1024" step="64" value="256" style="width:100%" aria-label="Jevibe max new tokens">
             <p class="key-hint">Temperature and max tokens apply to Jevibe calls. ZeroGPU Spaces queue and sleep: give a cold start up to a minute before Zovex falls back.</p>
+          <div class="card">
+            <h3>HF Space coder <span class="tag">Experimental</span></h3>
+            <p>Optional last-resort engine for HTML/SVG/code requests: <strong>Qwen/Qwen3-Coder-WebDev</strong> (Hugging Face Space) is tried only after every default engine — your keys, Jevibe, connectors and Pollinations — has failed, gives up after 5.5 seconds, and pauses for 60s after a 403/429/503 or network error. It never changes the default chain, and the offline brain still answers if it fails too. <strong>Privacy:</strong> the prompt goes to that public Space. Off by default.</p>
+            <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="hfCoderToggle"> <span>Use Qwen3-Coder-WebDev as HTML/code fallback</span></label>
+            <p style="margin-top:10px">
+              <span class="engine-live"><span class="status-dot" aria-hidden="true"></span><span id="hfCoderStatusText">Off</span></span>
+            </p>
+            <div class="key-label-row" style="margin-top:12px"><span class="key-label">Space endpoint (override)</span></div>
+            <div class="key-input"><input id="hfCoderUrlInput" placeholder="https://qwen-qwen3-coder-webdev.hf.space (default)" autocomplete="off" spellcheck="false" aria-label="HF coder Space endpoint override"></div>
+            <p class="key-hint">Any Gradio coder Space works: Zovex reads its <code>/config</code> once and calls the matching route (e.g. <code>/generate_code</code>). Returned HTML/SVG is size-guarded before it is shown.</p>
           </div>
         </div>
 
@@ -2829,6 +2839,48 @@
     return { html: html, codes: codes };
   }
   /* ================= AI-made images (HTML -> live preview -> captured PNG) ================= */
+  /* Guard for AI-returned HTML/SVG: inject a reset so <svg>/<canvas>
+     can never blow past the frame (giant flat blob), and synthesize a
+     viewBox for SVGs that have none (from width/height, else 512x512),
+     dropping their fixed pixel width/height so they scale instead. */
+  var AI_HTML_GUARD_STYLE = "/*vexia-ai-guard*/html,body{margin:0;padding:0}svg,canvas{max-width:100%!important;max-height:100%!important;display:block}svg{height:auto}";
+  function aiGuardDim(v){
+    if(v == null) return 0;
+    var m = String(v).match(/^\s*(\d+(?:\.\d+)?)\s*(px)?\s*$/i);
+    return m ? parseFloat(m[1]) : 0;
+  }
+  function guardAiHtml(rawHtml){
+    var t = String(rawHtml || "");
+    if(!t.trim()) return t;
+    try{
+      var doc = new DOMParser().parseFromString(t, "text/html");
+      var root = doc.body || doc.documentElement;
+      if(!root) return t;
+      if(t.indexOf("vexia-ai-guard") < 0){
+        var st = doc.createElement("style");
+        st.textContent = AI_HTML_GUARD_STYLE;
+        root.insertBefore(st, root.firstChild);
+      }
+      var svgs = root.querySelectorAll ? root.querySelectorAll("svg") : [];
+      for(var gi = 0; gi < svgs.length; gi++){
+        var svg = svgs[gi];
+        var vb = svg.getAttribute("viewBox");
+        if(vb && String(vb).trim()) continue;
+        var gw = aiGuardDim(svg.getAttribute("width"));
+        var gh = aiGuardDim(svg.getAttribute("height"));
+        if(!(gw > 0)) gw = 512;
+        if(!(gh > 0)) gh = 512;
+        svg.setAttribute("viewBox", "0 0 " + Math.round(gw) + " " + Math.round(gh));
+        svg.removeAttribute("width");
+        svg.removeAttribute("height");
+        if(!svg.getAttribute("preserveAspectRatio")) svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+      }
+      if(/<!doctype\s+html|<html[\s>]/i.test(t)){
+        return "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+      }
+      return root.innerHTML;
+    }catch(e){ return t; }
+  }
   function normalizeAiHtmlDocument(body, lang){
     var t = String(body || "").trim();
     if(lang === "svg" || /^<svg[\s>]/i.test(t)){
@@ -2949,7 +3001,7 @@
     });
   }
   function buildAiHtmlCard(htmlText, lang){
-    var docHtml = normalizeAiHtmlDocument(htmlText, lang);
+    var docHtml = guardAiHtml(normalizeAiHtmlDocument(htmlText, lang));
     var card = document.createElement("div");
     card.className = "ai-html-card";
     var head = document.createElement("div");
@@ -5896,6 +5948,237 @@
   }
   jevibeSetStatus(jevibeIdleStatus());
 
+  /* ================= HF Space coder (Qwen3-Coder-WebDev, opt-in last resort) =================
+     Low-priority fallback for HTML/SVG/code prompts only: tried after the
+     whole default plan (keys -> Jevibe -> connectors -> Pollinations) has
+     failed and before the offline brain. Hard 5.5s budget; 60s per-host
+     cooldown after 403/429/503 or network/CORS errors. When off (default)
+     it never runs, so Pollinations/Groq/Gemini/offline are untouched. */
+  var HF_CODER_PREF_KEY = "vexia_zovex_hfcode_pref";
+  var HF_CODER_DEFAULT_URL = "https://qwen-qwen3-coder-webdev.hf.space";
+  var HF_CODER_TIMEOUT_MS = 5500;
+  var HF_CODER_COOLDOWN_MS = 60000;
+  var hfCoderPref = loadJSON(HF_CODER_PREF_KEY, { on: false, url: "" });
+  if(!hfCoderPref || typeof hfCoderPref !== "object") hfCoderPref = { on: false, url: "" };
+  hfCoderPref.on = !!hfCoderPref.on;
+  if(typeof hfCoderPref.url !== "string") hfCoderPref.url = "";
+  var hfCoderToggleEl = $("hfCoderToggle"), hfCoderStatusEl = $("hfCoderStatusText"), hfCoderUrlEl = $("hfCoderUrlInput");
+  function saveHfCoderPref(){ saveJSON(HF_CODER_PREF_KEY, hfCoderPref); }
+  function hfCoderSetStatus(t){ if(hfCoderStatusEl) hfCoderStatusEl.textContent = t; }
+  function hfCoderBaseUrl(){
+    var u = String(hfCoderPref.url || "").trim().replace(/\/+$/, "");
+    u = u.replace(/\/gradio_api\/call\/[^/]+$/, "");
+    u = u.replace(/\/config$/, "");
+    return u || HF_CODER_DEFAULT_URL;
+  }
+  function hfCoderIdleStatus(){
+    if(!hfCoderPref.on) return "Off \u2014 enable to try Qwen3-Coder-WebDev (HF Space) as a last-resort HTML/code fallback";
+    return "On \u2014 tried only after Pollinations fails, for HTML/SVG/code prompts (5.5s fast-fail, 60s cooldown on errors)";
+  }
+  var hfCoderCooldownUntil = {};
+  var hfCoderDiscCache = {};
+  function hfCoderHostOf(u){
+    try{ return new URL(u).host || u; }catch(e){ return String(u || ""); }
+  }
+  function hfCoderTripCooldown(host, why){
+    hfCoderCooldownUntil[host] = Date.now() + HF_CODER_COOLDOWN_MS;
+    hfCoderSetStatus("Coder Space unavailable (" + why + ") \u2014 cooling down 60s, fell back to the default chain.");
+  }
+  function hfCoderParseConfig(cfg){
+    if(!cfg || typeof cfg !== "object") return null;
+    var prefix = (typeof cfg.api_prefix === "string" && cfg.api_prefix) ? cfg.api_prefix : "/gradio_api";
+    var byId = {};
+    (Array.isArray(cfg.components) ? cfg.components : []).forEach(function(c){
+      if(c && typeof c.id !== "undefined"){
+        var p = (c.props && typeof c.props === "object") ? c.props : {};
+        var apiIn = (c.api_info_as_input && typeof c.api_info_as_input === "object") ? c.api_info_as_input : ((c.api_info && typeof c.api_info === "object") ? c.api_info : {});
+        byId[c.id] = { type: String(c.type || ""), label: String(p.label || ""), min: p.minimum, max: p.maximum, def: p.value, hidden: p.visible === false, apiType: String(apiIn.type || "") };
+      }
+    });
+    var deps = (Array.isArray(cfg.dependencies) ? cfg.dependencies : []).filter(function(d){
+      return d && d.backend_fn === true && typeof d.api_name === "string" && d.api_name && Array.isArray(d.inputs) && d.inputs.length > 0;
+    });
+    if(!deps.length) return null;
+    var publics = deps.filter(function(d){ return d.api_visibility === "public"; });
+    var pool = publics.length ? publics : deps;
+    var PREFS = ["generate_code", "generate", "chat", "respond", "predict", "generate_html", "submit", "run", "code"];
+    function routeScore(name){
+      var n = String(name).toLowerCase();
+      var ix = PREFS.indexOf(n);
+      if(ix >= 0) return ix;
+      if(n.indexOf("generate") >= 0) return 20;
+      if(n.indexOf("chat") >= 0) return 21;
+      if(n.indexOf("respond") >= 0) return 22;
+      if(n.indexOf("predict") >= 0) return 23;
+      return 100;
+    }
+    var ordered = pool.slice().sort(function(a, b){ return routeScore(a.api_name) - routeScore(b.api_name); });
+    for(var di = 0; di < ordered.length; di++){
+      var dep = ordered[di];
+      var slots = [], strCount = 0;
+      dep.inputs.forEach(function(id){
+        var c = byId[id] || { type: "", label: "", hidden: false, apiType: "" };
+        var type = c.type;
+        if(type === "state") return; /* server-side State: excluded from API params */
+        var label = String(c.label || "").toLowerCase();
+        var role = null;
+        var stringish = !c.hidden && (/textbox|textarea|input|^text$/i.test(type) || c.apiType === "string");
+        if(stringish){
+          strCount++;
+          role = strCount === 1 ? "message" : "system";
+        }else if(type.indexOf("chatbot") >= 0){
+          role = "history";
+        }else if(type === "slider" || type === "number"){
+          if(/top[_ ]?[pk]|repetition|penalty|presence|frequency|min[_ ]?p/.test(label)) role = null;
+          else if(label.indexOf("temp") >= 0) role = "temp";
+          else if(label.indexOf("token") >= 0) role = "tokens";
+          else if(typeof c.max === "number" && c.max <= 2.5) role = "temp";
+          else if(typeof c.max === "number" && c.max >= 32) role = "tokens";
+        }
+        slots.push({ role: role, min: c.min, max: c.max, def: c.def });
+      });
+      var hasMsg = false;
+      for(var si = 0; si < slots.length; si++){ if(slots[si].role === "message"){ hasMsg = true; break; } }
+      if(hasMsg) return { prefix: prefix, apiName: dep.api_name, slots: slots };
+    }
+    return null;
+  }
+  function hfCoderBuildPayload(disc, promptText){
+    return disc.slots.map(function(s){
+      var v;
+      if(s.role === "message") v = promptText;
+      else if(s.role === "system") v = "";
+      else if(s.role === "history") v = [];
+      else if(s.role === "temp") v = 0.7;
+      else if(s.role === "tokens") v = 1024;
+      else v = (typeof s.def !== "undefined" ? s.def : null);
+      if(typeof v === "number"){
+        if(typeof s.min === "number" && v < s.min) v = s.min;
+        if(typeof s.max === "number" && v > s.max) v = s.max;
+      }
+      return v;
+    });
+  }
+  function hfCoderLooksComplete(text){
+    var t = String(text || "").trim();
+    if(!t) return false;
+    return /<\/html>\s*$/.test(t) || /<\/svg>\s*$/.test(t) || /```\s*$/.test(t);
+  }
+  function hfCoderFinalize(text){
+    var t = String(text || "").trim();
+    if(!t) return null;
+    if(hasAiHtmlFence(t)) return t; /* mount-time guardAiHtml handles the inner HTML */
+    var m = t.match(/<!doctype\s+html|<html[\s>]|<svg[\s>]/i);
+    if(m){
+      var html = t.slice(m.index).trim();
+      return "```html\n" + guardAiHtml(html) + "\n```";
+    }
+    return t;
+  }
+  async function tryHfSpaceCoder(promptText, signal){
+    if(!hfCoderPref.on) return null;
+    var prompt = String(promptText || "").trim();
+    if(!prompt) return null;
+    if(signal && signal.aborted){
+      var aerr = new Error("aborted"); aerr.name = "AbortError"; throw aerr;
+    }
+    var base = hfCoderBaseUrl();
+    var host = hfCoderHostOf(base);
+    var until = hfCoderCooldownUntil[host] || 0;
+    if(Date.now() < until){
+      hfCoderSetStatus("Coder Space cooling down (" + Math.ceil((until - Date.now()) / 1000) + "s) \u2014 skipped, default chain used.");
+      return null;
+    }
+    var ctrl = null;
+    try{ ctrl = new AbortController(); }catch(e){ ctrl = null; }
+    var timer = setTimeout(function(){ if(ctrl){ try{ ctrl.abort(); }catch(e){} } }, HF_CODER_TIMEOUT_MS);
+    function onParentAbort(){ if(ctrl){ try{ ctrl.abort(); }catch(e){} } }
+    if(signal){
+      if(signal.aborted && ctrl){ try{ ctrl.abort(); }catch(e){} }
+      else { try{ signal.addEventListener("abort", onParentAbort, { once: true }); }catch(e){} }
+    }
+    var mySignal = ctrl ? ctrl.signal : signal;
+    var captured = "";
+    try{
+      var disc = Object.prototype.hasOwnProperty.call(hfCoderDiscCache, base) ? hfCoderDiscCache[base] : null;
+      if(!disc){
+        var cfgRes = await fetchWithTimeout(base + "/config", { headers: {} }, HF_CODER_TIMEOUT_MS, mySignal);
+        if(!cfgRes.ok){
+          var cerr = new Error("HF coder config HTTP " + cfgRes.status);
+          cerr.httpStatus = cfgRes.status;
+          throw cerr;
+        }
+        var cfg = null;
+        try{ cfg = await cfgRes.json(); }catch(e){ cfg = null; }
+        disc = hfCoderParseConfig(cfg);
+        if(disc) hfCoderDiscCache[base] = disc;
+      }
+      if(disc){
+        var data = hfCoderBuildPayload(disc, prompt);
+        var text = await jevibeRunCall(base, disc.prefix, disc.apiName, data, null, mySignal, function(acc){ captured = acc; }, null);
+        var out = hfCoderFinalize(text || captured);
+        if(out){ hfCoderSetStatus("Last reply from Qwen3-Coder-WebDev (HF Space, /" + disc.apiName + ")"); return out; }
+        return null;
+      }
+      /* Discovery found no usable route — probe the usual Gradio names
+         with a bare [prompt] payload until one answers (shared 5.5s). */
+      var names = ["generate_code", "generate", "chat", "respond", "predict"];
+      for(var ni = 0; ni < names.length; ni++){
+        if(mySignal && mySignal.aborted) break;
+        captured = "";
+        try{
+          var t2 = await jevibeRunCall(base, "/gradio_api", names[ni], [prompt], null, mySignal, function(acc){ captured = acc; }, null);
+          var out2 = hfCoderFinalize(t2 || captured);
+          if(out2){ hfCoderSetStatus("Last reply from Qwen3-Coder-WebDev (HF Space, /" + names[ni] + ")"); return out2; }
+          return null;
+        }catch(e2){
+          if(signal && signal.aborted) throw e2;
+          var st2 = e2 && e2.httpStatus;
+          if(st2 === 403 || st2 === 429 || st2 === 503){ hfCoderTripCooldown(host, st2); return null; }
+          if(e2 && e2.name === "AbortError") throw e2;
+          /* 404 / shape mismatch: try the next route name */
+        }
+      }
+      return null;
+    }catch(e){
+      if(signal && signal.aborted) throw e;
+      var st = e && e.httpStatus;
+      var isTimeout = !!(e && e.name === "AbortError");
+      if(!isTimeout){
+        if(st === 403 || st === 429 || st === 503) hfCoderTripCooldown(host, st);
+        else if(e && (e.name === "TypeError" || /failed to fetch|network|load failed/i.test(String(e.message || "")))) hfCoderTripCooldown(host, "network");
+      }
+      if(isTimeout && captured && hfCoderLooksComplete(captured)){
+        var out3 = hfCoderFinalize(captured);
+        if(out3){ hfCoderSetStatus("Last reply from Qwen3-Coder-WebDev (HF Space, partial within 5.5s)"); return out3; }
+      }
+      return null;
+    }finally{
+      clearTimeout(timer);
+      if(signal){ try{ signal.removeEventListener("abort", onParentAbort); }catch(e){} }
+    }
+  }
+  if(hfCoderToggleEl){
+    hfCoderToggleEl.checked = !!hfCoderPref.on;
+    hfCoderToggleEl.addEventListener("change", function(){
+      hfCoderPref.on = !!hfCoderToggleEl.checked;
+      saveHfCoderPref();
+      hfCoderSetStatus(hfCoderIdleStatus());
+      if(hfCoderPref.on) jevibeWake(hfCoderBaseUrl());
+      showToast(hfCoderPref.on ? "HF coder fallback on" : "HF coder fallback off");
+    });
+  }
+  if(hfCoderUrlEl){
+    hfCoderUrlEl.value = hfCoderPref.url || "";
+    hfCoderUrlEl.addEventListener("change", function(){
+      hfCoderPref.url = String(hfCoderUrlEl.value || "").trim();
+      saveHfCoderPref();
+      hfCoderDiscCache = {};
+      hfCoderSetStatus(hfCoderIdleStatus());
+    });
+  }
+  hfCoderSetStatus(hfCoderIdleStatus());
+
   /* ----- Jevibe Space tab (embedded, lazy) ----- */
   var jevibeSpaceSheetEl = $("jevibeSpaceSheet");
   var jevibeSpaceFrameEl = $("jevibeSpaceFrame");
@@ -7288,7 +7571,7 @@
       "SKILLS Zovex built from experience (reuse when relevant, keep improving them):\n" + skillsPromptText(),
       "VISION: User messages may include attached images. When images are present, inspect what is actually visible and answer about the image itself (objects, text, layout, condition). If the image is unclear, cropped or ambiguous, say what you can and cannot make out instead of inventing details.",
       "EXPERIMENTAL AGENT: Zovex Settings \u2192 Experimental contains on-device tools (device self-check, voice read/dictate, web launchers, saved routines, reminders, mini-apps). Zovex cannot yet control other Android apps \u2014 never claim you tapped, typed in, or opened another app unless a tool result in this conversation explicitly says so.",
-      "IMAGE MAKING WITH HTML: When the user asks you to create, make, draw or design an IMAGE (picture, poster, logo, scene or artwork), reply with one short sentence plus ONE fenced block tagged html containing a complete standalone HTML document. Build the picture primarily with inline SVG (set viewBox, width and height, e.g. 800x600) and inline CSS only \u2014 fully self-contained: no external images, fonts or scripts, so Zovex can render it live and capture it as a real PNG. A <canvas> with a drawing script is fine for animated previews, but inline SVG is what captures reliably. Keep it compact and genuinely beautiful. Only do this when an image is actually requested; otherwise answer normally.",
+      "IMAGE MAKING WITH HTML: When the user asks you to create, make, draw or design an IMAGE (picture, poster, logo, scene or artwork), reply with one short sentence plus ONE fenced block tagged html containing a complete standalone HTML document. Build the picture primarily with inline SVG (every <svg> MUST carry a bounded viewBox=\"0 0 512 512\" preserveAspectRatio=\"xMidYMid meet\" and no fixed pixel width/height, e.g. <svg viewBox=\"0 0 512 512\" preserveAspectRatio=\"xMidYMid meet\">) and inline CSS only \u2014 fully self-contained: no external images, fonts or scripts, so Zovex can render it live and capture it as a real PNG. A <canvas> with a drawing script is fine for animated previews, but inline SVG is what captures reliably. Keep it compact and genuinely beautiful. Only do this when an image is actually requested; otherwise answer normally.",
       "INTERACTIVE UI (optional): When an answer works better as a tool the user can touch \u2014 a plan, budget split, comparison, quiz, countdown or chart \u2014 you may end your reply with ONE fenced block tagged zui: one component per line, nesting by 2-space indent. Components: Title(\"..\"), Text(\"..\"), Caption(\"..\"), Badge(\"..\"), Divider(), Spacer(), Row(), Col(), Card(), List() containing Text(\".\") items, Quote(\"..\"), Button(\"label\", \"prompt sent on tap\"), Copy(\"text\"), Slider($var, min, max, default, \"Label\"), SegmentedControl($var, [\"A\",\"B\"]), Input($var, \"placeholder\"), Progress($var), Timer(seconds, \"label\"), Flashcard(\"front\", \"back\"), Celebration(), Image(\"https://..\", \"caption\"), Table(headers=[\"..\"], rows=[[\"..\"]]), Chart(\"bar|line|pie|donut\", labels=[\"..\"], values=[..]). Inputs bind live $variables: reference them in strings as $var and in chart values as $var or $var/2. Keep the block under 25 lines. Otherwise answer in plain markdown as usual. Example:\n```zui\nTitle(\"Budget split\")\nSlider($total, 10, 500, 200, \"Total $total\")\nChart(\"bar\", labels=[\"Fun\", \"Food\", \"Gear\"], values=[$total/2, $total/3, $total/6])\nCelebration()\n```"
     ].join("\n\n");
   }
@@ -7311,6 +7594,16 @@
     if(verb.test(s) && (noun.test(s) || subject.test(s))) return true;
     if(/\busing html\b/.test(s) && (noun.test(s) || subject.test(s) || verb.test(s))) return true;
     if(/\bhtml\b/.test(s) && noun.test(s) && verb.test(s)) return true;
+    return false;
+  }
+  function isHtmlCodeRequest(text){
+    if(isImageMakingRequest(text)) return true;
+    var s = String(text || "").toLowerCase();
+    if(!s) return false;
+    var asks = /\b(make|create|build|design|generate|write|code|draw|render|develop|program)\b/;
+    var what = /\b(html|svg|webpage|web page|website|web site|landing page|web app|webapp|interface|component|script|function|program)\b/;
+    if(asks.test(s) && what.test(s)) return true;
+    if(/\bcode\b/.test(s) && asks.test(s)) return true;
     return false;
   }
   function isImageRefinement(text){
@@ -7742,6 +8035,22 @@
         }else if(step.provider === "jevibe" && next){
           var jwhy = e && e.httpStatus === 429 ? "rate limited (429)" : (e && e.httpStatus === 503 ? "Space waking up (503)" : (e && e.httpStatus ? ("HTTP " + e.httpStatus) : ((e && e.name === "AbortError") ? "timed out (Space asleep?)" : String((e && e.message) || e).slice(0, 60))));
           jevibeSetStatus("Jevibe unavailable (" + jwhy + ") \u2014 fell back to " + stepLabel(next) + ".");
+        }
+      }
+    }
+    /* Opt-in last resort (after Pollinations, before the offline brain):
+       HF Space coder for HTML/SVG/code prompts. Never runs when off. */
+    if(!vision && hfCoderPref.on){
+      var lastUserText = "";
+      for(var mi = messages.length - 1; mi >= 0; mi--){
+        if(messages[mi] && messages[mi].role === "user"){ lastUserText = plainTextOf(messages[mi]); break; }
+      }
+      if(lastUserText && isHtmlCodeRequest(lastUserText)){
+        try{
+          var coded = await tryHfSpaceCoder(lastUserText, signal);
+          if(coded && String(coded).trim()) return coded;
+        }catch(cerr2){
+          if(signal && signal.aborted) throw cerr2;
         }
       }
     }
