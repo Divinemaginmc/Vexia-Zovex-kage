@@ -147,7 +147,7 @@
   .boot-title{font-size:clamp(34px,9vw,78px);font-weight:900;font-style:italic;letter-spacing:.16em;text-transform:uppercase;color:#fff;text-shadow:-3px 0 0 rgba(0,235,255,.85),3px 0 0 rgba(255,42,165,.85),0 0 36px rgba(145,70,255,.7);opacity:0;transform:scale(1.45);transition:transform .28s cubic-bezier(.12,.95,.25,1),opacity .12s ease-out;padding-left:.16em}
   .boot-sub{margin-top:12px;padding:5px 14px;border-left:2px solid #ff2ea5;border-right:2px solid #0de0ff;font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:rgba(255,255,255,.82);opacity:0;transition:opacity .3s ease .12s}
   .boot-stage.boot-slam .boot-kicker,.boot-stage.boot-slam .boot-title,.boot-stage.boot-slam .boot-sub{opacity:1;transform:scale(1) translateY(0)}
-  @media (prefers-reduced-motion: reduce){#bootIntro,.boot-reticle,.boot-flash,.boot-welcome{transition:none}}
+  @media (prefers-reduced-motion: reduce){#bootIntro,.boot-reticle,.boot-flash,.boot-welcome,.boot-title,.boot-kicker,.boot-sub{transition:none}}
   .empty-title{margin:0;font-size:31px;font-weight:700;letter-spacing:-.02em}
   .empty-sub{margin:10px 0 0;color:var(--muted);font-size:14px;letter-spacing:.01em}
   .empty-hint{
@@ -1135,7 +1135,13 @@
 
   if(!gl) canvas.style.display = "none";
   if(reduced || !hasRaf){
-    finishIntro();
+    /* Reduced-motion (common on PCs: Windows animation effects off ->
+       Chrome reports reduce) or no rAF: show a brief STATIC splash
+       (title visible, nothing moves - CSS kills the transitions)
+       instead of skipping instantly, so the intro still appears. */
+    stage.classList.add("boot-slam");
+    reticle.classList.add("boot-lock");
+    setTimeout(finishIntro, 1200);
   } else {
     /* WebGL unavailable (some WebViews/GPUs): the DOM/CSS intro still
        plays in full (reticle, title slam, flash, exit) - drawFrame
@@ -1805,9 +1811,15 @@
             <div class="agent-actions" style="margin-top:10px">
               <button class="btn-secondary" type="button" id="openJevibeSpaceBtn">Open Jevibe Space tab&#8230;</button>
             </div>
+            <div class="key-label-row" style="margin-top:12px"><span class="key-label">Backend preset</span></div>
+            <select class="agent-input" id="jevibePresetSelect" aria-label="Jevibe backend preset">
+              <option value="jevibe">Jevibe my-mini-llm (default)</option>
+              <option value="llama">Llama 3.2 3B Instruct (HF Space)</option>
+              <option value="custom">Custom Gradio backend (Colab / your link)</option>
+            </select>
             <div class="key-label-row" style="margin-top:12px"><span class="key-label">Space endpoint (override)</span></div>
             <div class="key-input"><input id="jevibeUrlInput" placeholder="https://jevibe-my-mini-llm.hf.space (default)" autocomplete="off" spellcheck="false" aria-label="Jevibe Space endpoint override"></div>
-            <p class="key-hint">Works with any Gradio backend: paste a Space URL or your own self-hosted link (e.g. a Colab <code>gradio.live</code> URL from your notebook). If the endpoint shape differs from the Jevibe Space, Zovex reads its <code>/config</code> once and adapts automatically. The token field stays blank for public backends.</p>
+            <p class="key-hint">Works with any Gradio backend: pick a preset above, paste a Space URL, or use your own self-hosted link (e.g. a Colab <code>gradio.live</code> URL from your notebook). If the endpoint shape differs from the Jevibe Space, Zovex reads its <code>/config</code> once and adapts automatically. The token field stays blank for public backends.</p>
             <div class="key-label-row" style="margin-top:10px"><span class="key-label">Hugging Face token (optional, private Spaces)</span></div>
             <div class="key-input"><input type="password" id="jevibeTokenInput" placeholder="hf_&#8230; (blank = none)" autocomplete="off" spellcheck="false" aria-label="Hugging Face token"></div>
             <label class="voice-setting-label" for="jevibeTempRange">Temperature &#8212; <span id="jevibeTempValue">0.7</span></label>
@@ -5499,6 +5511,7 @@
   /* ================= Jevibe/my-mini-llm (HF ZeroGPU, experimental) ================= */
   var JEVIBE_PREF_KEY = "vexia_zovex_jevibe_pref";
   var JEVIBE_DEFAULT_URL = "https://jevibe-my-mini-llm.hf.space";
+  var JEVIBE_LLAMA_URL = "https://huggingface-projects-llama-3-2-3b-instruct.hf.space";
   var jevibePref = loadJSON(JEVIBE_PREF_KEY, { on: false, url: "", token: "", temp: 0.7, maxTokens: 256 });
   if(!jevibePref || typeof jevibePref !== "object") jevibePref = { on: false, url: "", token: "", temp: 0.7, maxTokens: 256 };
   jevibePref.on = !!jevibePref.on;
@@ -5508,6 +5521,7 @@
   jevibePref.maxTokens = (typeof jevibePref.maxTokens === "number" && Number.isFinite(jevibePref.maxTokens)) ? Math.min(1024, Math.max(64, Math.round(jevibePref.maxTokens))) : 256;
   var jevibeToggleEl = $("jevibeToggle"), jevibeStatusEl = $("jevibeStatusText");
   var jevibeUrlEl = $("jevibeUrlInput"), jevibeTokenEl = $("jevibeTokenInput");
+  var jevibePresetEl = $("jevibePresetSelect");
   var jevibeTempEl = $("jevibeTempRange"), jevibeTempValEl = $("jevibeTempValue");
   var jevibeMaxEl = $("jevibeMaxRange"), jevibeMaxValEl = $("jevibeMaxValue");
   function saveJevibePref(){ saveJSON(JEVIBE_PREF_KEY, jevibePref); }
@@ -5639,21 +5653,25 @@
     (Array.isArray(cfg.components) ? cfg.components : []).forEach(function(c){
       if(c && typeof c.id !== "undefined"){
         var p = (c.props && typeof c.props === "object") ? c.props : {};
-        byId[c.id] = { type: String(c.type || ""), label: String(p.label || ""), min: p.minimum, max: p.maximum, def: p.value };
+        byId[c.id] = { type: String(c.type || ""), label: String(p.label || ""), min: p.minimum, max: p.maximum, def: p.value, hidden: p.visible === false };
       }
     });
     var deps = (Array.isArray(cfg.dependencies) ? cfg.dependencies : []).filter(function(d){
       return d && d.backend_fn === true && typeof d.api_name === "string" && d.api_name && Array.isArray(d.inputs) && d.inputs.length > 0;
     });
     if(!deps.length) return null;
+    /* Prefer explicitly public endpoints: ChatInterface Spaces expose
+       many internal _submit_fn/lambda deps that are not the chat fn. */
+    var publics = deps.filter(function(d){ return d.api_visibility === "public"; });
+    var pool = publics.length ? publics : deps;
     var dep = null;
-    for(var di = 0; di < deps.length; di++){ if(deps[di].api_name === "chat"){ dep = deps[di]; break; } }
-    if(!dep) dep = deps[0];
+    for(var di = 0; di < pool.length; di++){ if(pool[di].api_name === "chat"){ dep = pool[di]; break; } }
+    if(!dep) dep = pool[0];
     var textCount = 0;
     var slots = dep.inputs.map(function(id){
-      var c = byId[id] || { type: "", label: "", min: undefined, max: undefined, def: undefined };
+      var c = byId[id] || { type: "", label: "", min: undefined, max: undefined, def: undefined, hidden: false };
       var type = c.type, label = c.label.toLowerCase(), role = null;
-      if(type === "textbox" || type === "text"){
+      if((type === "textbox" || type === "text") && !c.hidden){
         textCount++;
         role = textCount === 1 ? "message" : (textCount === 2 ? "system" : null);
       }else if(type.indexOf("chatbot") >= 0){
@@ -5753,11 +5771,37 @@
       showToast(jevibePref.on ? "Jevibe/my-mini-llm on" : "Jevibe/my-mini-llm off");
     });
   }
+  function jevibeSyncPreset(){
+    if(!jevibePresetEl) return;
+    var u = String(jevibePref.url || "").trim().replace(/\/+$/, "");
+    if(!u || u === JEVIBE_DEFAULT_URL) jevibePresetEl.value = "jevibe";
+    else if(u === JEVIBE_LLAMA_URL) jevibePresetEl.value = "llama";
+    else jevibePresetEl.value = "custom";
+  }
   if(jevibeUrlEl){
     jevibeUrlEl.value = jevibePref.url || "";
     jevibeUrlEl.addEventListener("change", function(){
       jevibePref.url = String(jevibeUrlEl.value || "").trim();
       saveJevibePref();
+      jevibeSyncPreset();
+    });
+  }
+  if(jevibePresetEl){
+    jevibeSyncPreset();
+    jevibePresetEl.addEventListener("change", function(){
+      var v = jevibePresetEl.value;
+      if(v === "llama"){
+        jevibePref.url = JEVIBE_LLAMA_URL;
+        if(jevibeUrlEl) jevibeUrlEl.value = JEVIBE_LLAMA_URL;
+      }else if(v === "jevibe"){
+        jevibePref.url = "";
+        if(jevibeUrlEl) jevibeUrlEl.value = "";
+      }else if(jevibeUrlEl){
+        jevibePref.url = String(jevibeUrlEl.value || "").trim();
+      }
+      saveJevibePref();
+      jevibeSetStatus(jevibeIdleStatus());
+      showToast(v === "llama" ? "Llama 3.2 3B Space selected" : (v === "custom" ? "Custom Gradio backend" : "Jevibe/my-mini-llm selected"));
     });
   }
   if(jevibeTokenEl){
