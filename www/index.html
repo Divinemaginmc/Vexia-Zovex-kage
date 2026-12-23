@@ -148,6 +148,7 @@
   .boot-sub{margin-top:12px;padding:5px 14px;border-left:2px solid #ff2ea5;border-right:2px solid #0de0ff;font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:rgba(255,255,255,.82);opacity:0;transition:opacity .3s ease .12s}
   .boot-stage.boot-slam .boot-kicker,.boot-stage.boot-slam .boot-title,.boot-stage.boot-slam .boot-sub{opacity:1;transform:scale(1) translateY(0)}
   @media (prefers-reduced-motion: reduce){#bootIntro,.boot-reticle,.boot-flash,.boot-welcome,.boot-title,.boot-kicker,.boot-sub{transition:none}}
+  @media (prefers-reduced-motion: reduce){.orb,body.thinking .orb,.msg.streaming .ai-avatar,.msg.thinking .ai-avatar,.thinking-dots i,.status-dot{animation:none}}
   .empty-title{margin:0;font-size:31px;font-weight:700;letter-spacing:-.02em}
   .empty-sub{margin:10px 0 0;color:var(--muted);font-size:14px;letter-spacing:.01em}
   .empty-hint{
@@ -936,14 +937,41 @@
       } else { gl = null; }
     } else { gl = null; }
   }
+  if(gl){
+    canvas.addEventListener("webglcontextlost", function(ev){
+      ev.preventDefault();
+      /* Desktop GPU reset / context pressure: fall back to the
+         DOM/CSS intro mid-flight instead of a dead black canvas. */
+      gl = null;
+      canvas.style.display = "none";
+    });
+  }
+  var bootResizeTimer = null;
   function resize(){
     if(!gl) return;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.max(2, Math.floor(window.innerWidth * dpr));
-    canvas.height = Math.max(2, Math.floor(window.innerHeight * dpr));
+    var w = Math.max(2, Math.floor(window.innerWidth * dpr));
+    var h = Math.max(2, Math.floor(window.innerHeight * dpr));
+    /* Cap the backing store: huge desktop windows at DPR 2 otherwise
+       exceed comfortable framebuffer sizes and the shader crawls. */
+    var maxDim = 2560;
+    if(w > maxDim || h > maxDim){
+      var sc = Math.min(maxDim / w, maxDim / h);
+      w = Math.max(2, Math.floor(w * sc));
+      h = Math.max(2, Math.floor(h * sc));
+    }
+    if(w === canvas.width && h === canvas.height) return; /* unchanged: avoid clear-flash */
+    canvas.width = w;
+    canvas.height = h;
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
-  window.addEventListener("resize", resize);
+  function scheduleBootResize(){
+    /* Desktop drag-resizes fire continuously; resetting canvas size
+       clears it to black each time (visible flicker). Debounce. */
+    if(bootResizeTimer) clearTimeout(bootResizeTimer);
+    bootResizeTimer = setTimeout(resize, 120);
+  }
+  window.addEventListener("resize", scheduleBootResize);
   window.addEventListener("orientationchange", resize);
   resize();
   function drawFrame(total, prog){
@@ -1099,8 +1127,9 @@
     dismissed = true;
     flash.classList.add("boot-hit");
     root.classList.add("boot-exit");
-    window.removeEventListener("resize", resize);
+    window.removeEventListener("resize", scheduleBootResize);
     window.removeEventListener("orientationchange", resize);
+    if(bootResizeTimer){ clearTimeout(bootResizeTimer); bootResizeTimer = null; }
     setTimeout(cleanupIntro, 520);
   }
   function autoEnter(){
