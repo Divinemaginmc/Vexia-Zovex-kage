@@ -5696,6 +5696,20 @@
       signature: dep.api_name + "|" + slots.map(function(s){ return s.role || "?"; }).join(",")
     };
   }
+  var jevibeLastWake = {};
+  function jevibeWake(base){
+    /* HF Spaces suspend when idle (ZeroGPU naps within minutes); the
+       first request wakes them but cold start takes 30s-3min. Fire a
+       harmless /config GET to kick the wake early, throttled per base. */
+    try{
+      var now = Date.now();
+      if(jevibeLastWake[base] && now - jevibeLastWake[base] < 45000) return;
+      jevibeLastWake[base] = now;
+      var headers = {};
+      if(jevibePref.token) headers["Authorization"] = "Bearer " + jevibePref.token;
+      fetchWithTimeout(base + "/config", { headers: headers }, 10000, undefined).then(function(){}).catch(function(){});
+    }catch(e){}
+  }
   async function jevibeDiscover(base, token, signal){
     if(Object.prototype.hasOwnProperty.call(jevibeDiscCache, base)) return jevibeDiscCache[base];
     var out = null;
@@ -5729,9 +5743,10 @@
   }
   async function fetchJevibe(messages, signal, onChunk){
     var base = jevibeBaseUrl();
+    jevibeWake(base);
     var ctrl = null;
     try{ ctrl = new AbortController(); }catch(e){ ctrl = null; }
-    var deadline = setTimeout(function(){ if(ctrl){ try{ ctrl.abort(); }catch(e){} } }, 60000);
+    var deadline = setTimeout(function(){ if(ctrl){ try{ ctrl.abort(); }catch(e){} } }, 90000);
     function onParentAbort(){ if(ctrl){ try{ ctrl.abort(); }catch(e){} } }
     if(signal){
       if(signal.aborted && ctrl){ try{ ctrl.abort(); }catch(e){} }
@@ -5779,6 +5794,7 @@
       jevibePref.on = !!jevibeToggleEl.checked;
       saveJevibePref();
       jevibeSetStatus(jevibeIdleStatus());
+      if(jevibePref.on) jevibeWake(jevibeBaseUrl());
       showToast(jevibePref.on ? "Jevibe/my-mini-llm on" : "Jevibe/my-mini-llm off");
     });
   }
@@ -5812,6 +5828,7 @@
       }
       saveJevibePref();
       jevibeSetStatus(jevibeIdleStatus());
+      jevibeWake(jevibeBaseUrl());
       showToast(v === "llama" ? "Llama 3.2 3B Space selected" : (v === "custom" ? "Custom Gradio backend" : "Jevibe/my-mini-llm selected"));
     });
   }
@@ -7697,7 +7714,7 @@
           var why = e && e.httpStatus === 429 ? "rate limited" : (e && e.httpStatus ? ("HTTP " + e.httpStatus) : "failed");
           connectorNotify(connectorName(step.connector) + " " + why + ", switching to " + stepLabel(next) + "\u2026");
         }else if(step.provider === "jevibe" && next){
-          var jwhy = e && e.httpStatus === 429 ? "rate limited (429)" : (e && e.httpStatus ? ("HTTP " + e.httpStatus) : ((e && e.name === "AbortError") ? "timed out (Space asleep?)" : String((e && e.message) || e).slice(0, 60)));
+          var jwhy = e && e.httpStatus === 429 ? "rate limited (429)" : (e && e.httpStatus === 503 ? "Space waking up (503)" : (e && e.httpStatus ? ("HTTP " + e.httpStatus) : ((e && e.name === "AbortError") ? "timed out (Space asleep?)" : String((e && e.message) || e).slice(0, 60))));
           jevibeSetStatus("Jevibe unavailable (" + jwhy + ") \u2014 fell back to " + stepLabel(next) + ".");
         }
       }
