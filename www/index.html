@@ -1820,7 +1820,7 @@
           </div>
           <div class="card">
             <h3>Keyless connectors <span class="tag">Experimental</span></h3>
-            <p>No API key needed: Zovex can route chat through free OpenAI-compatible endpoints (G4F community servers, plus a local Ollama/G4F on this device) with automatic fallback between them. Your saved Groq/Gemini keys still work — a selected connector is tried first, then your keys, then the keyless registry, then Pollinations. Prompts sent to cloud connectors go to those third-party servers; local ones never leave the device. Quality and availability vary by endpoint.</p>
+            <p>No API key needed: Zovex can route chat through free OpenAI-compatible endpoints (a local Ollama on this device; add any other OpenAI-compatible endpoint as a custom connector below) with automatic fallback between them. Your saved Groq/Gemini keys still work — a selected connector is tried first, then your keys, then the keyless registry, then Pollinations. Prompts sent to cloud connectors go to those third-party servers; local ones never leave the device. Quality and availability vary by endpoint.</p>
             <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="connAutoFallback"> <span>Auto-Fallback between connectors</span></label>
             <p style="margin-top:10px">
               <span class="engine-live"><span class="status-dot" aria-hidden="true"></span><span id="connectorStatusText">Default chain (your keys, then Pollinations)</span></span>
@@ -5943,14 +5943,11 @@
 
   /* ================= Keyless connector layer (experimental) ================= */
   var CONNECTORS_KEY = "vexia_zovex_connectors";
+  /* Built-in g4f cloud connectors removed (g4f.space endpoints were
+     unreliable from the app) - users can still add any OpenAI-style
+     endpoint manually via Custom connectors in the sheet below. */
   var KEYLESS_REGISTRY = [
-    { id: "g4f-auto", name: "G4F Auto Router", baseUrl: "https://g4f.space", defaultModel: "gpt-4o-mini", isLocal: false, priority: 1 },
-    { id: "g4f-pollinations", name: "G4F Pollinations Proxy", baseUrl: "https://g4f.space", defaultModel: "openai", isLocal: false, priority: 2 },
-    { id: "g4f-groq", name: "G4F Groq Proxy", baseUrl: "https://g4f.space", defaultModel: "llama-3.3-70b-versatile", isLocal: false, priority: 3 },
-    { id: "g4f-gemini", name: "G4F Gemini Proxy", baseUrl: "https://g4f.space", defaultModel: "gemini-2.0-flash", isLocal: false, priority: 4 },
-    { id: "g4f-nvidia", name: "G4F NVIDIA Proxy", baseUrl: "https://g4f.space", defaultModel: "meta/llama-3.1-70b-instruct", isLocal: false, priority: 5 },
-    { id: "local-ollama", name: "Local Termux / Ollama", baseUrl: "http://localhost:11434/v1", defaultModel: "llama3.2", isLocal: true, priority: 6 },
-    { id: "local-g4f", name: "Local G4F Server", baseUrl: "http://localhost:1337/v1", defaultModel: "gpt-4o-mini", isLocal: true, priority: 7 }
+    { id: "local-ollama", name: "Local Termux / Ollama", baseUrl: "http://localhost:11434/v1", defaultModel: "llama3.2", isLocal: true, priority: 6 }
   ];
   var connectorPref = loadJSON(CONNECTORS_KEY, { selectedId: "", autoFallback: true, custom: [] });
   if(!connectorPref || typeof connectorPref !== "object") connectorPref = { selectedId: "", autoFallback: true, custom: [] };
