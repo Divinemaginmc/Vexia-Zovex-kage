@@ -5668,21 +5668,24 @@
     for(var di = 0; di < pool.length; di++){ if(pool[di].api_name === "chat"){ dep = pool[di]; break; } }
     if(!dep) dep = pool[0];
     var textCount = 0;
-    var slots = dep.inputs.map(function(id){
+    var slots = [];
+    dep.inputs.forEach(function(id){
       var c = byId[id] || { type: "", label: "", min: undefined, max: undefined, def: undefined, hidden: false };
       var type = c.type, label = c.label.toLowerCase(), role = null;
+      if(type === "state") return; /* server-side State: excluded from API params (sending it shifts every slot) */
       if((type === "textbox" || type === "text") && !c.hidden){
         textCount++;
         role = textCount === 1 ? "message" : (textCount === 2 ? "system" : null);
       }else if(type.indexOf("chatbot") >= 0){
         role = "history";
       }else if(type === "slider" || type === "number"){
-        if(label.indexOf("temp") >= 0) role = "temp";
+        if(/top[_ ]?[pk]|repetition|penalty|presence|frequency|min[_ ]?p/.test(label)) role = null;
+        else if(label.indexOf("temp") >= 0) role = "temp";
         else if(label.indexOf("token") >= 0) role = "tokens";
         else if(typeof c.max === "number" && c.max <= 2.5) role = "temp";
         else if(typeof c.max === "number" && c.max >= 32) role = "tokens";
       }
-      return { role: role, min: c.min, max: c.max, def: c.def };
+      slots.push({ role: role, min: c.min, max: c.max, def: c.def });
     });
     var hasMessage = slots.some(function(s){ return s.role === "message"; });
     if(!hasMessage) return null;
@@ -5749,6 +5752,14 @@
       function relay(t){ delivered = true; if(onChunk){ try{ onChunk(t); }catch(e){} } }
       var triedSig = "chat|message,history,temp,tokens";
       try{
+        if(base === JEVIBE_LLAMA_URL){
+          /* Llama 3.2 3B Space documented contract (6 params, verified
+             against its live /config): [message, max_new_tokens,
+             temperature, top_p, top_k, repetition_penalty]. The dep's
+             extra State input is excluded from the API, so sending the
+             discovered 7-slot payload would shift every parameter. */
+          return await jevibeRunCall(base, "/gradio_api", "generate", [lastUser, jevibePref.maxTokens, jevibePref.temp, 0.9, 50, 1.2], jevibePref.token, jevibeSignal, relay, "Last reply from Llama 3.2 3B Instruct (HF Space)");
+        }
         return await jevibeRunCall(base, "/gradio_api", "chat", [prompt, pairs, jevibePref.temp, jevibePref.maxTokens], jevibePref.token, jevibeSignal, relay, "Last reply from Jevibe/my-mini-llm (HF ZeroGPU)");
       }catch(e1){
         if(delivered) throw e1;
