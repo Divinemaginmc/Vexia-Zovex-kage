@@ -1871,7 +1871,7 @@
           </div>
           <div class="card">
             <h3>HF Router — direct API <span class="tag">Experimental</span></h3>
-            <p>Fastest path to Hugging Face models: Zovex calls the <strong>HF Router</strong> (<code>router.huggingface.co/v1/chat/completions</code>) directly with your token — no Space page to open, no cold starts, no Gradio wrapper, no ZeroGPU queue. When a token is saved it is tried after your Groq/Gemini keys and before the Spaces/connectors; if it errors, Zovex falls back down the chain as usual. <strong>Privacy:</strong> prompts go to Hugging Face. Get a free token at huggingface.co/settings/tokens.</p>
+            <p>Fastest path to Hugging Face models: Zovex calls the <strong>HF Router</strong> (<code>router.huggingface.co/v1/chat/completions</code>) directly with your token — no Space page to open, no cold starts, no Gradio wrapper, no ZeroGPU queue. When a token is saved it is tried after your Groq/Gemini keys and before the Spaces/connectors; if it errors, Zovex falls back down the chain as usual. Prefer no token on the device at all? Deploy the bundled <code>proxy/hf-router-worker.js</code> and paste its URL below — requests route through your proxy, which holds the token server-side. <strong>Privacy:</strong> prompts go to Hugging Face. Get a free token at huggingface.co/settings/tokens.</p>
             <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="hfRouterToggle"> <span>Use HF Router when a token is saved</span></label>
             <p style="margin-top:10px">
               <span class="engine-live"><span class="status-dot" aria-hidden="true"></span><span id="hfRouterStatusText">No token saved</span></span>
@@ -1880,6 +1880,9 @@
             <div class="key-input"><input type="password" id="hfRouterTokenInput" placeholder="hf_… (blank = off)" autocomplete="off" spellcheck="false" aria-label="HF Router token"></div>
             <div class="key-label-row" style="margin-top:10px"><span class="key-label">Model</span></div>
             <div class="key-input"><input id="hfRouterModelInput" placeholder="Qwen/Qwen2.5-14B-Instruct" autocomplete="off" spellcheck="false" aria-label="HF Router model"></div>
+            <div class="key-label-row" style="margin-top:10px"><span class="key-label">Proxy URL (keeps the token off-device)</span></div>
+            <div class="key-input"><input id="hfRouterProxyInput" placeholder="https://your-worker.workers.dev (blank = call Router directly)" autocomplete="off" spellcheck="false" aria-label="HF Router proxy URL"></div>
+            <p class="key-hint">With a proxy URL set, Zovex posts to your Worker instead of Hugging Face directly and sends no token — the Worker injects <code>HF_TOKEN</code> from its own secret store. A proxy URL takes priority over a pasted token.</p>
             <p class="key-hint">Any Router model works (e.g. <code>Qwen/Qwen2.5-72B-Instruct</code>, <code>meta-llama/Llama-3.3-70B-Instruct</code>). Skipped for image chats — use Groq/Gemini vision there.</p>
           </div>
         </div>
@@ -6206,25 +6209,30 @@
   var HF_ROUTER_PREF_KEY = "vexia_zovex_hfrouter_pref";
   var HF_ROUTER_DEFAULT_MODEL = "Qwen/Qwen2.5-14B-Instruct";
   var HF_ROUTER_URL = "https://router.huggingface.co/v1/chat/completions";
-  var hfRouterPref = loadJSON(HF_ROUTER_PREF_KEY, { on: true, token: "", model: HF_ROUTER_DEFAULT_MODEL });
-  if(!hfRouterPref || typeof hfRouterPref !== "object") hfRouterPref = { on: true, token: "", model: HF_ROUTER_DEFAULT_MODEL };
+  var hfRouterPref = loadJSON(HF_ROUTER_PREF_KEY, { on: true, token: "", model: HF_ROUTER_DEFAULT_MODEL, proxyUrl: "" });
+  if(!hfRouterPref || typeof hfRouterPref !== "object") hfRouterPref = { on: true, token: "", model: HF_ROUTER_DEFAULT_MODEL, proxyUrl: "" };
   hfRouterPref.on = hfRouterPref.on !== false;
   if(typeof hfRouterPref.token !== "string") hfRouterPref.token = "";
   if(typeof hfRouterPref.model !== "string" || !hfRouterPref.model.trim()) hfRouterPref.model = HF_ROUTER_DEFAULT_MODEL;
-  var hfRouterToggleEl = $("hfRouterToggle"), hfRouterTokenEl = $("hfRouterTokenInput"), hfRouterModelEl = $("hfRouterModelInput"), hfRouterStatusEl = $("hfRouterStatusText");
+  if(typeof hfRouterPref.proxyUrl !== "string") hfRouterPref.proxyUrl = "";
+  var hfRouterToggleEl = $("hfRouterToggle"), hfRouterTokenEl = $("hfRouterTokenInput"), hfRouterModelEl = $("hfRouterModelInput"), hfRouterProxyEl = $("hfRouterProxyInput"), hfRouterStatusEl = $("hfRouterStatusText");
   function saveHfRouterPref(){ saveJSON(HF_ROUTER_PREF_KEY, hfRouterPref); }
   function hfRouterSetStatus(t){ if(hfRouterStatusEl) hfRouterStatusEl.textContent = t; }
   function hfRouterIdleStatus(){
-    if(!hfRouterPref.on) return "Off \u2014 enable to use HF Router with a saved token";
-    if(!hfRouterPref.token) return "No token saved \u2014 paste a free HF token to enable the Router";
+    if(!hfRouterPref.on) return "Off \u2014 enable to use HF Router (token or proxy below)";
+    if(hfRouterPref.proxyUrl) return "On \u2014 via proxy (HF token stays server-side) \u00b7 " + hfRouterPref.model;
+    if(!hfRouterPref.token) return "No token or proxy \u2014 paste an HF token, or a proxy URL, to enable the Router";
     return "On \u2014 tried after Groq/Gemini keys, before Spaces (" + hfRouterPref.model + ")";
   }
-  async function askHFRouter(messages, hfToken, model, signal){
-    var res = await fetchWithTimeout(HF_ROUTER_URL, {
+  async function askHFRouter(messages, pref, signal){
+    var proxyUrl = pref && pref.proxyUrl ? String(pref.proxyUrl).trim().replace(/\/+$/, "") : "";
+    var headers = { "Content-Type": "application/json" };
+    if(!proxyUrl && pref && pref.token) headers["Authorization"] = "Bearer " + pref.token;
+    var res = await fetchWithTimeout(proxyUrl || HF_ROUTER_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + hfToken },
+      headers: headers,
       body: JSON.stringify({
-        model: model || HF_ROUTER_DEFAULT_MODEL,
+        model: (pref && pref.model) || HF_ROUTER_DEFAULT_MODEL,
         messages: toOpenAIMessages(messages),
         temperature: 0.7,
         max_tokens: 512
@@ -6262,6 +6270,14 @@
       var mv = String(hfRouterModelEl.value || "").trim();
       hfRouterPref.model = mv || HF_ROUTER_DEFAULT_MODEL;
       hfRouterModelEl.value = hfRouterPref.model;
+      saveHfRouterPref();
+      hfRouterSetStatus(hfRouterIdleStatus());
+    });
+  }
+  if(hfRouterProxyEl){
+    hfRouterProxyEl.value = hfRouterPref.proxyUrl || "";
+    hfRouterProxyEl.addEventListener("change", function(){
+      hfRouterPref.proxyUrl = String(hfRouterProxyEl.value || "").trim();
       saveHfRouterPref();
       hfRouterSetStatus(hfRouterIdleStatus());
     });
@@ -6386,7 +6402,7 @@
     if(sel) plan.push({ connector: sel });
     if(apiKeys.groq) plan.push({ provider: "groq" });
     if(apiKeys.gemini) plan.push({ provider: "gemini" });
-    if(hfRouterPref.on && hfRouterPref.token) plan.push({ provider: "hfrouter" });
+    if(hfRouterPref.on && (hfRouterPref.token || hfRouterPref.proxyUrl)) plan.push({ provider: "hfrouter" });
     if(jevibePref.on) plan.push({ provider: "jevibe" });
     if(connectorPref.autoFallback){
       allConnectors().forEach(function(c){
@@ -8139,8 +8155,8 @@
           return gmText;
         }
         if(step.provider === "hfrouter"){
-          var rText = await askHFRouter(messages, hfRouterPref.token, hfRouterPref.model, signal);
-          pendingEngineLabel = "HF Router \u00b7 " + (hfRouterPref.model || HF_ROUTER_DEFAULT_MODEL);
+          var rText = await askHFRouter(messages, hfRouterPref, signal);
+          pendingEngineLabel = (hfRouterPref.proxyUrl ? "HF Router (proxy) \u00b7 " : "HF Router \u00b7 ") + (hfRouterPref.model || HF_ROUTER_DEFAULT_MODEL);
           return rText;
         }
         if(step.provider === "pollinations"){
