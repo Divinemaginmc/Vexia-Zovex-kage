@@ -1871,7 +1871,7 @@
           </div>
           <div class="card">
             <h3>HF Router — direct API <span class="tag">Experimental</span></h3>
-            <p>Fastest path to Hugging Face models: Zovex calls the <strong>HF Router</strong> (<code>router.huggingface.co/v1/chat/completions</code>) directly with your token — no Space page to open, no cold starts, no Gradio wrapper, no ZeroGPU queue. When a token is saved it is tried after your Groq/Gemini keys and before the Spaces/connectors; if it errors, Zovex falls back down the chain as usual. Prefer no token on the device at all? Deploy the bundled <code>proxy/hf-router-worker.js</code> and paste its URL below — requests route through your proxy, which holds the token server-side. <strong>Privacy:</strong> prompts go to Hugging Face. Get a free token at huggingface.co/settings/tokens.</p>
+            <p>Fastest path to Hugging Face models: Zovex calls the <strong>HF Router</strong> (<code>router.huggingface.co/v1/chat/completions</code>) directly with your token — no Space page to open, no cold starts, no Gradio wrapper, no ZeroGPU queue. When a token is saved it is tried after your Groq/Gemini keys and before the Spaces/connectors; if it errors, Zovex falls back down the chain as usual. Prefer no token on the device at all? Deploy the bundled <code>proxy/hf-router-worker.js</code> and its URL is prefilled below — requests route through your proxy, which holds the token server-side. <strong>Privacy:</strong> prompts go to Hugging Face. Get a free token at huggingface.co/settings/tokens.</p>
             <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="hfRouterToggle"> <span>Use HF Router when a token is saved</span></label>
             <p style="margin-top:10px">
               <span class="engine-live"><span class="status-dot" aria-hidden="true"></span><span id="hfRouterStatusText">No token saved</span></span>
@@ -6209,8 +6209,9 @@
   var HF_ROUTER_PREF_KEY = "vexia_zovex_hfrouter_pref";
   var HF_ROUTER_DEFAULT_MODEL = "Qwen/Qwen2.5-14B-Instruct";
   var HF_ROUTER_URL = "https://router.huggingface.co/v1/chat/completions";
-  var hfRouterPref = loadJSON(HF_ROUTER_PREF_KEY, { on: true, token: "", model: HF_ROUTER_DEFAULT_MODEL, proxyUrl: "" });
-  if(!hfRouterPref || typeof hfRouterPref !== "object") hfRouterPref = { on: true, token: "", model: HF_ROUTER_DEFAULT_MODEL, proxyUrl: "" };
+  var HF_ROUTER_DEFAULT_PROXY_URL = "https://vexia-hf-proxy.jevibeapexer.workers.dev";
+  var hfRouterPref = loadJSON(HF_ROUTER_PREF_KEY, { on: true, token: "", model: HF_ROUTER_DEFAULT_MODEL, proxyUrl: HF_ROUTER_DEFAULT_PROXY_URL });
+  if(!hfRouterPref || typeof hfRouterPref !== "object") hfRouterPref = { on: true, token: "", model: HF_ROUTER_DEFAULT_MODEL, proxyUrl: HF_ROUTER_DEFAULT_PROXY_URL };
   hfRouterPref.on = hfRouterPref.on !== false;
   if(typeof hfRouterPref.token !== "string") hfRouterPref.token = "";
   if(typeof hfRouterPref.model !== "string" || !hfRouterPref.model.trim()) hfRouterPref.model = HF_ROUTER_DEFAULT_MODEL;
