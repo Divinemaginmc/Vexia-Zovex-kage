@@ -331,6 +331,7 @@
   .attach-meta{margin-top:3px;font-size:11.5px;line-height:1.4;color:var(--faint)}
   [data-theme="light"] .attach-tray{background:rgba(255,255,255,.9);box-shadow:0 10px 28px rgba(20,20,40,.14)}
   [data-theme="light"] .attach-remove{background:#fff;color:#121216;border-color:rgba(0,0,0,.12)}
+  .engine-indicator{padding:0 14px 5px;font-size:11px;letter-spacing:.02em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .input-pill{
     display:flex;align-items:flex-end;gap:6px;
     background:rgba(22,22,26,.78);border:1px solid rgba(255,255,255,0.08);border-radius:30px;
@@ -1249,6 +1250,7 @@
       <div class="vision-chip-row" id="visionHtmlChips" hidden></div>
       <input id="imageInput" type="file" accept="image/*" multiple hidden>
       <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+      <div class="engine-indicator" id="engineIndicator" role="status" aria-live="polite">Last reply: none yet</div>
       <div class="input-pill">
         <button class="plus-btn" id="plusBtn" aria-label="More actions" aria-haspopup="true" aria-expanded="false">+</button>
         <textarea id="composer" rows="1" placeholder="Ask Zovex..." aria-label="Ask Zovex"></textarea>
@@ -5975,6 +5977,11 @@
     if(!hfCoderPref.on) return "Off \u2014 enable to try Qwen3-Coder-WebDev (HF Space) as a last-resort HTML/code fallback";
     return "On \u2014 tried only after Pollinations fails, for HTML/SVG/code prompts (5.5s fast-fail, 60s cooldown on errors)";
   }
+  var hfCoderLastLabel = "";
+  function hfCoderLabel(base, route){
+    var who = base === HF_CODER_DEFAULT_URL ? "Qwen3-Coder-WebDev (HF Space" : "HF coder Space (" + hfCoderHostOf(base);
+    return who + (route ? ", /" + route + ")" : ")");
+  }
   var hfCoderCooldownUntil = {};
   var hfCoderDiscCache = {};
   function hfCoderHostOf(u){
@@ -6117,7 +6124,7 @@
         var data = hfCoderBuildPayload(disc, prompt);
         var text = await jevibeRunCall(base, disc.prefix, disc.apiName, data, null, mySignal, function(acc){ captured = acc; }, null);
         var out = hfCoderFinalize(text || captured);
-        if(out){ hfCoderSetStatus("Last reply from Qwen3-Coder-WebDev (HF Space, /" + disc.apiName + ")"); return out; }
+        if(out){ hfCoderLastLabel = hfCoderLabel(base, disc.apiName); hfCoderSetStatus("Last reply from Qwen3-Coder-WebDev (HF Space, /" + disc.apiName + ")"); return out; }
         return null;
       }
       /* Discovery found no usable route — probe the usual Gradio names
@@ -6129,7 +6136,7 @@
         try{
           var t2 = await jevibeRunCall(base, "/gradio_api", names[ni], [prompt], null, mySignal, function(acc){ captured = acc; }, null);
           var out2 = hfCoderFinalize(t2 || captured);
-          if(out2){ hfCoderSetStatus("Last reply from Qwen3-Coder-WebDev (HF Space, /" + names[ni] + ")"); return out2; }
+          if(out2){ hfCoderLastLabel = hfCoderLabel(base, names[ni]); hfCoderSetStatus("Last reply from Qwen3-Coder-WebDev (HF Space, /" + names[ni] + ")"); return out2; }
           return null;
         }catch(e2){
           if(signal && signal.aborted) throw e2;
@@ -6150,7 +6157,7 @@
       }
       if(isTimeout && captured && hfCoderLooksComplete(captured)){
         var out3 = hfCoderFinalize(captured);
-        if(out3){ hfCoderSetStatus("Last reply from Qwen3-Coder-WebDev (HF Space, partial within 5.5s)"); return out3; }
+        if(out3){ hfCoderLastLabel = hfCoderLabel(base, null) + " \u00b7 partial"; hfCoderSetStatus("Last reply from Qwen3-Coder-WebDev (HF Space, partial within 5.5s)"); return out3; }
       }
       return null;
     }finally{
@@ -8002,6 +8009,23 @@
     return text.trim();
   }
 
+  /* ================= Last-reply engine indicator (bottom bar) ================= */
+  var LAST_ENGINE_KEY = "vexia_zovex_last_engine";
+  var pendingEngineLabel = "";
+  var engineIndicatorEl = $("engineIndicator");
+  function setLastEngine(label){
+    var t = String(label || "").trim();
+    if(!t) return;
+    try{ saveJSON(LAST_ENGINE_KEY, { label: t, at: Date.now() }); }catch(e){}
+    if(engineIndicatorEl) engineIndicatorEl.textContent = "Last reply: " + t;
+  }
+  function restoreLastEngine(){
+    var saved = null;
+    try{ saved = loadJSON(LAST_ENGINE_KEY, null); }catch(e){}
+    if(engineIndicatorEl && saved && saved.label) engineIndicatorEl.textContent = "Last reply: " + saved.label;
+  }
+  restoreLastEngine();
+
   async function fetchAI(messages, signal, onChunk){
     var plan = buildConnectorPlan();
     var vision = hasVisionImages(messages);
@@ -8020,11 +8044,30 @@
         }
       }
       try{
-        if(step.provider === "groq") return await fetchGroq(messages, apiKeys.groq, signal);
-        if(step.provider === "gemini") return await fetchGemini(messages, apiKeys.gemini, signal);
-        if(step.provider === "pollinations") return await fetchPollinations(messages, signal);
-        if(step.provider === "jevibe") return await fetchJevibe(messages, signal, onChunk);
-        return await fetchConnector(step.connector, messages, signal);
+        if(step.provider === "groq"){
+          var gText = await fetchGroq(messages, apiKeys.groq, signal);
+          pendingEngineLabel = "Groq \u00b7 " + (hasVisionImages(messages) ? "meta-llama/llama-4-scout-17b-16e-instruct" : "llama-3.3-70b-versatile");
+          return gText;
+        }
+        if(step.provider === "gemini"){
+          var gmText = await fetchGemini(messages, apiKeys.gemini, signal);
+          pendingEngineLabel = "Gemini \u00b7 gemini-2.0-flash";
+          return gmText;
+        }
+        if(step.provider === "pollinations"){
+          var pText = await fetchPollinations(messages, signal);
+          pendingEngineLabel = "Pollinations (keyless default)";
+          return pText;
+        }
+        if(step.provider === "jevibe"){
+          var jText = await fetchJevibe(messages, signal, onChunk);
+          var jBase = jevibeBaseUrl();
+          pendingEngineLabel = jBase === JEVIBE_LLAMA_URL ? "Llama 3.2 3B Instruct (HF Space)" : (jBase === JEVIBE_DEFAULT_URL ? "Jevibe/my-mini-llm (HF ZeroGPU)" : "Gradio backend \u00b7 " + jBase.replace(/^https?:\/\//, ""));
+          return jText;
+        }
+        var cText = await fetchConnector(step.connector, messages, signal);
+        pendingEngineLabel = (step.connector.name || "Custom connector") + (step.connector.defaultModel ? " \u00b7 " + step.connector.defaultModel : "");
+        return cText;
       }catch(e){
         if(signal && signal.aborted) throw e;
         lastErr = e;
@@ -8048,7 +8091,7 @@
       if(lastUserText && isHtmlCodeRequest(lastUserText)){
         try{
           var coded = await tryHfSpaceCoder(lastUserText, signal);
-          if(coded && String(coded).trim()) return coded;
+          if(coded && String(coded).trim()){ pendingEngineLabel = hfCoderLastLabel || "Qwen3-Coder-WebDev (HF Space)"; return coded; }
         }catch(cerr2){
           if(signal && signal.aborted) throw cerr2;
         }
@@ -8157,19 +8200,21 @@
     for(var thi = chat.messages.length - 1; thi >= 0; thi--){
       if(chat.messages[thi].role === "user"){ turnHasImages = msgImages(chat.messages[thi]).length > 0; break; }
     }
+    pendingEngineLabel = "";
     var cvronImageUsed = false;
 
     var full = "";
     try{
       if(cvimgPref.on && imageRequestText && !turnHasImages && !stopRequested){
         var cvImgText = await fetchCvImg(imageRequestText, abortController ? abortController.signal : undefined);
-        if(cvImgText){ full = cvImgText; cvronImageUsed = true; }
+        if(cvImgText){ full = cvImgText; cvronImageUsed = true; setLastEngine("CVRON \u00b7 online image service"); }
       }
-      if(!full) full = await fetchNano(messages);
+      if(!full){ full = await fetchNano(messages); if(full) setLastEngine("Gemini Nano (on-device)"); }
       if(!full && !stopRequested) full = await fetchAI(messages, abortController ? abortController.signal : undefined, function(partial){
         var lbl = document.querySelector("#thinkingMsg .thinking-label");
         if(lbl) lbl.textContent = "Jevibe streaming\u2026 " + String(partial || "").replace(/\s+/g, " ").slice(0, 110);
       });
+      if(full && pendingEngineLabel){ setLastEngine(pendingEngineLabel); pendingEngineLabel = ""; }
       if(!stopRequested && !cvronImageUsed && imageRequestText && !hasAiHtmlFence(full)){
         full = String(full || "").trim() + "\n\nHere is the image, made with HTML:\n\n" + buildLocalAiHtmlImageFence(imageRequestText);
       }
@@ -8194,6 +8239,8 @@
       }else{
         full = generateLocalReply(lastUser, { count: lastUserImages.length, first: lastUserImages[0] || null });
       }
+      pendingEngineLabel = "";
+      setLastEngine(imageRequestText && !lastUserImages.length ? "Offline brain \u00b7 local HTML/SVG image" : "Offline brain (on-device)");
     }
 
     removeThinking();
